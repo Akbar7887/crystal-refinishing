@@ -78,16 +78,16 @@ function WebsiteContent() {
           onOpenFlyer={() => setIsFlyerOpen(true)}
         />
 
-        {/* 2. Unified Services & Transparent Pricing */}
-        <PricingSection 
-          onOpenEstimate={scrollToContact}
-          onOpenFlyer={() => setIsFlyerOpen(true)}
-        />
-
-        {/* 3. The Pour-On Advantage: 4 Simple Punchy Cards & Commercial Callout */}
+        {/* 2. The Pour-On Advantage: 4 Simple Punchy Cards & Commercial Callout */}
         <WhyChooseUs 
           onOpenFlyer={() => setIsFlyerOpen(true)} 
           onOpenEstimate={scrollToContact}
+        />
+
+        {/* 3. Unified Services & Transparent Pricing */}
+        <PricingSection 
+          onOpenEstimate={scrollToContact}
+          onOpenFlyer={() => setIsFlyerOpen(true)}
         />
 
         {/* 4. Before & After Gallery: Interactive Sliders & Real Austin Projects */}

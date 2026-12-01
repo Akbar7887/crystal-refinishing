@@ -45,7 +45,7 @@ export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEst
   ];
 
   return (
-    <section id="why-choose-us" className="py-16 sm:py-20 bg-[#FAF7F2] border-b border-[#E6DDD0]">
+    <section id="why-choose-us" className="py-16 sm:py-20 bg-[#F5EFE6] border-b border-[#E6DDD0]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}

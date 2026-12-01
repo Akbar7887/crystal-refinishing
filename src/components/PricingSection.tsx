@@ -18,7 +18,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
   const hasSecondary = businessSettings.secondaryPhoneEnabled !== false && secondaryPhone.trim().length > 0;
 
   return (
-    <section id="pricing" className="py-16 sm:py-24 bg-[#F5EFE6] border-b border-[#E6DDD0] scroll-mt-20 relative">
+    <section id="pricing" className="py-16 sm:py-24 bg-[#FAF7F2] border-b border-[#E6DDD0] scroll-mt-20 relative">
       <span id="services" className="absolute -top-24 left-0 pointer-events-none" aria-hidden="true" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
