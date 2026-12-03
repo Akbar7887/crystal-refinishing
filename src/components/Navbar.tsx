@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Phone, Menu, X, Sparkles, Droplets, FileText, ChevronDown } from 'lucide-react';
+import { Phone, Menu, X, FileText, ChevronDown } from 'lucide-react';
 import { BUSINESS_INFO, BRAND_ASSETS } from '../data/content';
 import { useAdmin } from '../context/AdminContext';
 import { PagePath, navigateToPage } from '../utils/routes';

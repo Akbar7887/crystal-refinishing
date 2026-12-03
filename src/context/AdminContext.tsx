@@ -144,7 +144,7 @@ interface AdminContextType {
   
   // Leads
   leads: AdminLead[];
-  addLead: (lead: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }) => void;
+  addLead: (lead: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }) => Promise<AdminLead>;
   updateLeadStatus: (id: string, status: AdminLead['status']) => void;
   updateLeadNotes: (id: string, notes: string) => void;
   deleteLead: (id: string) => void;
@@ -176,6 +176,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setIsAuthenticated(false);
       if (cleanPath === '/admin' || window.location.hash === '#admin') {
         window.history.pushState(null, '', '/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
       }
     }
   };
@@ -526,7 +527,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const addLead = (leadData: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }) => {
+  const addLead = async (
+    leadData: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }
+  ): Promise<AdminLead> => {
     const newLead: AdminLead = {
       ...leadData,
       id: `lead-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -542,11 +545,28 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     notifyLeadsChanged();
 
-    void fetch('/api/leads', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newLead)
-    }).catch(() => { /* static host fallback */ });
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+      const response = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newLead),
+        keepalive: true,
+        signal: controller.signal
+      });
+      window.clearTimeout(timeoutId);
+      if (response.ok) {
+        const data = await response.json();
+        if (data?.lead?.id) {
+          return data.lead as AdminLead;
+        }
+      }
+    } catch {
+      /* Offline or static host fallback uses localStorage */
+    }
+
+    return newLead;
   };
 
   const updateLeadStatus = (id: string, status: AdminLead['status']) => {

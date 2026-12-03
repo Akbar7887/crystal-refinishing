@@ -48,19 +48,15 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const isSubmittingRef = useRef(false);
   const hasTrackedSubmissionRef = useRef(false);
-  const submitTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (submitTimerRef.current !== null) {
-        window.clearTimeout(submitTimerRef.current);
-      }
-    };
-  }, []);
+  const fullNameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   // Sync external pre-fills (from Services or Before/After CTA)
   useEffect(() => {
@@ -73,17 +69,23 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
     }
   }, [initialServiceId, initialDetails]);
 
-  // Phone auto-formatter (512-xxx-xxxx)
+  // Phone auto-formatter (512-xxx-xxxx, supports optional leading 1)
   const handlePhoneChange = (val: string) => {
-    const digits = val.replace(/\D/g, '');
+    let digits = val.replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1')) {
+      digits = digits.slice(1);
+    }
     let formatted = digits;
     if (digits.length > 3 && digits.length <= 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    } else if (digits.length > 6) {
+    } else if (digits.length > 6 && digits.length <= 10) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+    } else if (digits.length > 10) {
+      formatted = digits.slice(0, 15);
     }
     setPhone(formatted);
     if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
+    if (submitError) setSubmitError('');
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -119,8 +121,8 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
     const errs: Record<string, string> = {};
     if (!fullName.trim()) errs.fullName = 'Full Name is required';
     const cleanDigits = phone.replace(/\D/g, '');
-    if (!phone.trim() || cleanDigits.length < 10) {
-      errs.phone = 'Please enter a valid 10-digit phone number';
+    if (!phone.trim() || cleanDigits.length < 7) {
+      errs.phone = 'Please enter a valid phone number (at least 7 digits)';
     }
     if (!serviceNeeded.trim()) {
       errs.serviceNeeded = 'Please select a service';
@@ -129,10 +131,25 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
       errs.email = 'Please enter a valid email address';
     }
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    if (Object.keys(errs).length > 0) {
+      if (errs.fullName && fullNameInputRef.current) {
+        fullNameInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        fullNameInputRef.current.focus();
+      } else if (errs.phone && phoneInputRef.current) {
+        phoneInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        phoneInputRef.current.focus();
+      } else if (errs.email && emailInputRef.current) {
+        emailInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        emailInputRef.current.focus();
+      }
+      setSubmitError(Object.values(errs)[0]);
+      return false;
+    }
+    setSubmitError('');
+    return true;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingRef.current || hasTrackedSubmissionRef.current || isSubmitting || submitted) {
       return;
@@ -141,49 +158,47 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
 
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitError('');
 
-    submitTimerRef.current = window.setTimeout(() => {
-      try {
-        const cleanEmail = email.trim();
-        const cleanMessage = message.trim() || `Requested quote for ${serviceNeeded}`;
+    try {
+      const cleanEmail = email.trim();
+      const cleanMessage = message.trim() || `Requested quote for ${serviceNeeded}`;
 
-        // Save lead into Admin storage
-        addLead({
-          type: 'residential',
-          name: fullName,
-          phone,
-          email: cleanEmail || 'Not provided',
-          serviceId: serviceNeeded.toLowerCase().replace(/\s+/g, '-'),
-          serviceName: serviceNeeded,
-          details: cleanMessage + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : ''),
-          status: 'New',
-          notes: `Submitted via Contact / Free Estimate form. Phone: ${phone}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`
-        });
+      // Save lead into Admin storage & server backend
+      await addLead({
+        type: 'residential',
+        name: fullName.trim(),
+        phone: phone.trim(),
+        email: cleanEmail || 'Not provided',
+        serviceId: serviceNeeded.toLowerCase().replace(/\s+/g, '-'),
+        serviceName: serviceNeeded,
+        details: cleanMessage + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : ''),
+        status: 'New',
+        notes: `Submitted via Contact / Free Estimate form. Phone: ${phone.trim()}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`
+      });
 
-        setIsSubmitting(false);
-        setSubmitted(true);
-        isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitted(true);
+      isSubmittingRef.current = false;
 
-        // Fire conversion ONLY once after submission succeeds
-        if (!hasTrackedSubmissionRef.current) {
-          hasTrackedSubmissionRef.current = true;
-          trackGoogleAdsConversion();
-        }
-      } catch {
-        isSubmittingRef.current = false;
-        setIsSubmitting(false);
+      // Fire conversion ONLY once after submission succeeds
+      if (!hasTrackedSubmissionRef.current) {
+        hasTrackedSubmissionRef.current = true;
+        trackGoogleAdsConversion();
       }
-    }, 450);
+    } catch {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitError('Unable to submit right now. Please try again or call 512-905-5823.');
+    }
   };
 
   const handleReset = () => {
-    if (submitTimerRef.current !== null) {
-      window.clearTimeout(submitTimerRef.current);
-      submitTimerRef.current = null;
-    }
     isSubmittingRef.current = false;
     hasTrackedSubmissionRef.current = false;
     setSubmitted(false);
+    setSubmitError('');
+    setErrors({});
     setFullName('');
     setPhone('');
     setEmail('');
@@ -390,11 +405,13 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                         <div className="relative">
                           <User className="w-4 h-4 text-[#8A7668] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
+                            ref={fullNameInputRef}
                             type="text"
                             value={fullName}
                             onChange={(e) => {
                               setFullName(e.target.value);
                               if (errors.fullName) setErrors(prev => ({ ...prev, fullName: '' }));
+                              if (submitError) setSubmitError('');
                             }}
                             placeholder="John Smith"
                             className={`w-full pl-10 pr-4 py-3 sm:py-3.5 rounded-xl bg-[#FAF7F2] focus:bg-[#FFFDF9] border ${
@@ -418,6 +435,7 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                         <div className="relative">
                           <Phone className="w-4 h-4 text-[#8A7668] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
+                            ref={phoneInputRef}
                             type="tel"
                             value={phone}
                             onChange={(e) => handlePhoneChange(e.target.value)}
@@ -446,11 +464,13 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                         <div className="relative">
                           <Mail className="w-4 h-4 text-[#8A7668] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
+                            ref={emailInputRef}
                             type="email"
                             value={email}
                             onChange={(e) => {
                               setEmail(e.target.value);
                               if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
+                              if (submitError) setSubmitError('');
                             }}
                             placeholder="john@example.com"
                             className={`w-full pl-10 pr-4 py-3 sm:py-3.5 rounded-xl bg-[#FAF7F2] focus:bg-[#FFFDF9] border ${
@@ -563,6 +583,17 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                         </p>
                       )}
                     </div>
+
+                    {/* Visible Submit Error Banner */}
+                    {submitError && (
+                      <div
+                        role="alert"
+                        className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold flex items-center gap-2"
+                      >
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                        <span>{submitError}</span>
+                      </div>
+                    )}
 
                     {/* Prominent CTA Button */}
                     <div className="pt-1">

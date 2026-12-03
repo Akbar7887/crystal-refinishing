@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Building2, CheckCircle2, Phone, Mail, Send, AlertCircle, Clock, ShieldCheck, Calendar, Sparkles } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/content';
 import { useAdmin } from '../context/AdminContext';
@@ -19,30 +19,28 @@ export const PropertyManagementSection: React.FC = () => {
   const [additionalDetails, setAdditionalDetails] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const isSubmittingRef = useRef(false);
   const hasTrackedSubmissionRef = useRef(false);
-  const submitTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (submitTimerRef.current !== null) {
-        window.clearTimeout(submitTimerRef.current);
-      }
-    };
-  }, []);
 
   const handlePhoneChange = (val: string) => {
-    const digits = val.replace(/\D/g, '');
+    let digits = val.replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1')) {
+      digits = digits.slice(1);
+    }
     let formatted = digits;
     if (digits.length > 3 && digits.length <= 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    } else if (digits.length > 6) {
+    } else if (digits.length > 6 && digits.length <= 10) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+    } else if (digits.length > 10) {
+      formatted = digits.slice(0, 15);
     }
     setPhone(formatted);
     if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
+    if (submitError) setSubmitError('');
   };
 
   const validate = () => {
@@ -50,8 +48,8 @@ export const PropertyManagementSection: React.FC = () => {
     if (!name.trim()) errs.name = 'Contact name is required';
     if (!companyName.trim()) errs.companyName = 'Company / Property name is required';
     const cleanDigits = phone.replace(/\D/g, '');
-    if (!phone.trim() || cleanDigits.length < 10) {
-      errs.phone = 'Valid 10-digit phone number is required';
+    if (!phone.trim() || cleanDigits.length < 7) {
+      errs.phone = 'Valid phone number (at least 7 digits) is required';
     }
     if (!email.trim() || !email.includes('@')) {
       errs.email = 'Valid email address is required';
@@ -60,10 +58,15 @@ export const PropertyManagementSection: React.FC = () => {
       errs.propertyAddress = 'Property or apartment complex address is required';
     }
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    if (Object.keys(errs).length > 0) {
+      setSubmitError(Object.values(errs)[0]);
+      return false;
+    }
+    setSubmitError('');
+    return true;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingRef.current || hasTrackedSubmissionRef.current || isSubmitting || submitted) {
       return;
@@ -72,49 +75,47 @@ export const PropertyManagementSection: React.FC = () => {
 
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitError('');
 
-    submitTimerRef.current = window.setTimeout(() => {
-      try {
-        addLead({
-          type: 'property-management',
-          name,
-          companyName,
-          phone,
-          email,
-          propertyAddress,
-          serviceId: serviceType.toLowerCase().replace(/\s+/g, '-'),
-          serviceName: serviceType,
-          numberOfUnits,
-          preferredDate: preferredDate || 'Flexible',
-          details: additionalDetails || `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`,
-          status: 'New',
-          notes: `Company: ${companyName}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`
-        });
+    try {
+      await addLead({
+        type: 'property-management',
+        name: name.trim(),
+        companyName: companyName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        propertyAddress: propertyAddress.trim(),
+        serviceId: serviceType.toLowerCase().replace(/\s+/g, '-'),
+        serviceName: serviceType,
+        numberOfUnits,
+        preferredDate: preferredDate || 'Flexible',
+        details: additionalDetails || `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`,
+        status: 'New',
+        notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`
+      });
 
-        setIsSubmitting(false);
-        setSubmitted(true);
-        isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitted(true);
+      isSubmittingRef.current = false;
 
-        // Fire conversion ONLY once after submission succeeds
-        if (!hasTrackedSubmissionRef.current) {
-          hasTrackedSubmissionRef.current = true;
-          trackGoogleAdsConversion();
-        }
-      } catch {
-        isSubmittingRef.current = false;
-        setIsSubmitting(false);
+      // Fire conversion ONLY once after submission succeeds
+      if (!hasTrackedSubmissionRef.current) {
+        hasTrackedSubmissionRef.current = true;
+        trackGoogleAdsConversion();
       }
-    }, 600);
+    } catch {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitError('Unable to submit right now. Please try again or call 512-905-5823.');
+    }
   };
 
   const handleReset = () => {
-    if (submitTimerRef.current !== null) {
-      window.clearTimeout(submitTimerRef.current);
-      submitTimerRef.current = null;
-    }
     isSubmittingRef.current = false;
     hasTrackedSubmissionRef.current = false;
     setSubmitted(false);
+    setSubmitError('');
+    setErrors({});
     setName('');
     setCompanyName('');
     setPhone('');
@@ -277,7 +278,7 @@ export const PropertyManagementSection: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form noValidate onSubmit={handleSubmit} className="space-y-4">
                   
                   {/* Row 1: Name & Company Name */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -441,6 +442,16 @@ export const PropertyManagementSection: React.FC = () => {
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0284c7] resize-none"
                     />
                   </div>
+
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
 
                   {/* Prominent Required CTA Button */}
                   <div className="pt-2">
