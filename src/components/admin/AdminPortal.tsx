@@ -16,18 +16,18 @@ import {
   Clock, 
   DollarSign, 
   Eye, 
-  EyeOff,
   Save, 
   Edit3, 
   AlertCircle,
   FileSpreadsheet,
   Lock,
-  KeyRound,
   Shield,
   Megaphone,
   X,
   ArrowLeft,
-  Globe
+  Globe,
+  RefreshCw,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useAdmin, AdminLead } from '../../context/AdminContext';
 import { ServiceItem, BRAND_ASSETS, PricingPlan } from '../../data/content';
@@ -37,11 +37,14 @@ import { GalleryManager } from './GalleryManager';
 export const AdminPortal: React.FC = () => {
   const {
     setIsAdminView,
+    authReady,
     isAuthenticated,
-    login,
+    isAuthenticating,
+    authError,
+    adminUser,
+    loginWithGoogle,
     logout,
-    adminPin,
-    setAdminPin,
+    leadsSyncing,
     businessSettings,
     updateBusinessSettings,
     pricingPlans,
@@ -62,10 +65,7 @@ export const AdminPortal: React.FC = () => {
     resetToDefaults
   } = useAdmin();
 
-  // Login Password state
-  const [pinInput, setPinInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginError, setLoginError] = useState('');
+  const [previewPhotoLead, setPreviewPhotoLead] = useState<AdminLead | null>(null);
 
   // Active tab in admin
   const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'pricing' | 'services' | 'gallery' | 'settings' | 'hosting'>('overview');
@@ -119,42 +119,22 @@ export const AdminPortal: React.FC = () => {
   // Gallery modal trigger from Overview quick action
   const [openAddGalleryTrigger, setOpenAddGalleryTrigger] = useState(0);
 
-  // Settings PIN change state
-  const [newPinValue, setNewPinValue] = useState('');
-  const [pinChangeError, setPinChangeError] = useState('');
-  const [pinChangeSuccess, setPinChangeSuccess] = useState(false);
-
   // Announcement bar state inside settings
   const [announcementMsg, setAnnouncementMsg] = useState(businessSettings.announcementText);
   const [announcementActive, setAnnouncementActive] = useState(businessSettings.announcementEnabled);
   const [settingsSaved, setSettingsSaved] = useState(false);
 
-  // Handle Login
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pinInput.trim()) {
-      setLoginError('Please enter your password.');
-      return;
-    }
-    if (login(pinInput)) {
-      setPinInput('');
-      setShowPassword(false);
-      setLoginError('');
-    } else {
-      setLoginError('Incorrect password. Please try again.');
-    }
-  };
-
   // Export leads to CSV
   const handleExportCSV = () => {
-    const headers = ['ID', 'Date', 'Customer Name', 'Phone', 'Austin ZIP', 'Service', 'Details', 'Est Price', 'Status', 'Notes'];
+    const headers = ['ID', 'Date', 'Customer Name', 'Phone', 'Email', 'Austin ZIP', 'Service', 'Details', 'Est Price', 'Status', 'Notes'];
     const rows = leads.map(l => [
       l.id,
       new Date(l.createdAt).toLocaleDateString(),
       `"${l.name.replace(/"/g, '""')}"`,
       `"${l.phone}"`,
-      l.zipCode,
-      `"${l.serviceName}"`,
+      `"${(l.email || '').replace(/"/g, '""')}"`,
+      l.zipCode || '',
+      `"${l.serviceName.replace(/"/g, '""')}"`,
       `"${l.details.replace(/"/g, '""')}"`,
       `"${l.estimatedPrice || ''}"`,
       l.status,
@@ -170,7 +150,17 @@ export const AdminPortal: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  // If not logged in, show secure Login Screen
+  // Show loading check while Firebase Auth initializes
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#0c2340] text-white flex flex-col justify-center items-center p-4">
+        <div className="w-10 h-10 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-sm text-slate-300 font-medium">Checking administrator session...</p>
+      </div>
+    );
+  }
+
+  // If not logged in, show secure Google Admin Login Screen
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#0c2340] text-white flex flex-col justify-center items-center p-4">
@@ -202,50 +192,57 @@ export const AdminPortal: React.FC = () => {
             Crystal Refinishing Management Portal
           </p>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                Admin Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    if (loginError) setLoginError('');
-                  }}
-                  placeholder="Enter password"
-                  autoComplete="current-password"
-                  className="w-full pl-11 pr-11 py-3.5 rounded-xl bg-slate-950/70 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0062ff] text-base tracking-wide"
-                  autoFocus
-                />
-                <KeyRound className="w-5 h-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(prev => !prev)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
-              </div>
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300 leading-relaxed flex items-start gap-2.5">
+              <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>
+                Protected by Google Administrator Verification. Sign in with the authorized Crystal Refinishing Google account to view real-time customer inquiries across all devices.
+              </span>
             </div>
 
-            {loginError && (
-              <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-300 text-sm font-medium text-center flex items-center justify-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{loginError}</span>
+            {authError && (
+              <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-xl text-red-300 text-xs font-medium flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{authError}</span>
               </div>
             )}
 
             <button
-              type="submit"
-              className="w-full py-3.5 rounded-xl bg-[#0062ff] hover:bg-[#0052cc] text-white font-bold text-base shadow-md transition-all active:scale-98 cursor-pointer"
+              type="button"
+              disabled={isAuthenticating}
+              onClick={() => void loginWithGoogle()}
+              className="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-70 text-slate-900 font-bold text-sm shadow-md transition-all active:scale-98 cursor-pointer flex items-center justify-center gap-3"
             >
-              Sign In
+              {isAuthenticating ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+                  <span>Signing in with Google...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                  <span>Sign in with Google</span>
+                </>
+              )}
             </button>
-          </form>
+          </div>
         </div>
       </div>
     );
@@ -284,7 +281,10 @@ export const AdminPortal: React.FC = () => {
                   Live
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">Managing {businessSettings.name || 'Crystal Refinishing'}</p>
+              <p className="text-[11px] text-slate-400">
+                Managing {businessSettings.name || 'Crystal Refinishing'}
+                {adminUser?.email ? ` • ${adminUser.email}` : ''}
+              </p>
             </div>
           </div>
 
@@ -560,6 +560,16 @@ export const AdminPortal: React.FC = () => {
                         )}
                         {lead.zipCode && <span><strong>ZIP:</strong> {lead.zipCode}</span>}
                         {lead.estimatedPrice && <span><strong>Est:</strong> {lead.estimatedPrice}</span>}
+                        {lead.photoDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPhotoLead(lead)}
+                            className="inline-flex items-center gap-1 text-[#0062ff] font-bold hover:underline cursor-pointer"
+                          >
+                            <ImageIcon className="w-3 h-3" />
+                            <span>View Photo</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -625,9 +635,11 @@ export const AdminPortal: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => void refreshLeads()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  disabled={leadsSyncing}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-70 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <span>Refresh</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${leadsSyncing ? 'animate-spin text-[#0062ff]' : ''}`} />
+                  <span>{leadsSyncing ? 'Syncing...' : 'Refresh'}</span>
                 </button>
 
                 <button
@@ -717,6 +729,24 @@ export const AdminPortal: React.FC = () => {
                             <p className="text-slate-600 line-clamp-2 mt-0.5 text-[11px] leading-relaxed">
                               {lead.details}
                             </p>
+                            {lead.photoDataUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhotoLead(lead)}
+                                className="mt-1.5 inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0062ff] text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                <img
+                                  src={lead.photoDataUrl}
+                                  alt={lead.photoName || 'Customer uploaded surface'}
+                                  className="w-6 h-6 rounded object-cover border border-blue-200"
+                                />
+                                <span>View Photo</span>
+                              </button>
+                            ) : lead.photoName ? (
+                              <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium">
+                                <ImageIcon className="w-3 h-3" /> {lead.photoName}
+                              </span>
+                            ) : null}
                           </td>
 
                           {/* Austin ZIP / Location */}
@@ -1193,57 +1223,19 @@ export const AdminPortal: React.FC = () => {
               </div>
             </div>
 
-            {/* Change Admin Password */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            {/* Firebase Administrator Security Info */}
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
               <div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-                <KeyRound className="w-5 h-5 text-[#0062ff]" />
-                <span>Admin Password / Security PIN</span>
+                <Shield className="w-5 h-5 text-emerald-600" />
+                <span>Administrator Access &amp; Cloud Sync</span>
               </div>
-              <p className="text-xs text-slate-500">
-                Current password/PIN is <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-slate-800">{adminPin}</code>. Change it anytime below:
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Admin Portal access is secured by Google Sign-In and Firebase Firestore Security Rules. Only authorized administrator accounts can read, edit, or manage customer inquiries.
               </p>
-
-              <div className="flex items-center gap-3">
-                <input
-                  type="password"
-                  value={newPinValue}
-                  onChange={(e) => {
-                    setNewPinValue(e.target.value);
-                    if (pinChangeError) setPinChangeError('');
-                  }}
-                  placeholder="New password (4+ characters)"
-                  className="px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (newPinValue.trim().length >= 4) {
-                      setAdminPin(newPinValue.trim());
-                      setNewPinValue('');
-                      setPinChangeError('');
-                      setPinChangeSuccess(true);
-                      setTimeout(() => setPinChangeSuccess(false), 2500);
-                    } else {
-                      setPinChangeError('Please enter at least 4 characters for your password.');
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl bg-[#0062ff] text-white text-xs font-bold hover:bg-[#0052cc] transition-colors cursor-pointer"
-                >
-                  Update Password
-                </button>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600 font-medium">Signed in administrator:</span>
+                <span className="font-mono font-bold text-slate-900">{adminUser?.email || 'Verified Google Account'}</span>
               </div>
-
-              {pinChangeError && (
-                <div className="text-xs text-red-600 font-semibold flex items-center gap-1">
-                  <AlertCircle className="w-4 h-4" /> {pinChangeError}
-                </div>
-              )}
-
-              {pinChangeSuccess && (
-                <div className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" /> Password successfully updated!
-                </div>
-              )}
             </div>
 
             {/* Reset to Factory Defaults */}
@@ -1253,16 +1245,16 @@ export const AdminPortal: React.FC = () => {
                 <span>Reset Website Data</span>
               </div>
               <p className="text-xs text-red-700 leading-relaxed">
-                Clears custom changes and restores standard pricing, original Austin services, and factory defaults.
+                Clears custom website pricing and service edits to restore factory defaults. Customer inquiries stored in Firebase Firestore are never deleted.
               </p>
               <button
                 onClick={() => {
-                  if (confirm('Are you sure you want to reset all website pricing and settings to default?')) {
+                  if (confirm('Are you sure you want to reset website pricing and settings to default? Customer inquiries will be preserved.')) {
                     resetToDefaults();
-                    alert('Data restored to original default configuration.');
+                    alert('Website settings restored to default configuration.');
                   }
                 }}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 Reset to Default Data
               </button>
@@ -1865,6 +1857,39 @@ export const AdminPortal: React.FC = () => {
                   Create Plan
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Lead Photo Preview */}
+      {previewPhotoLead && previewPhotoLead.photoDataUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative">
+            <button
+              onClick={() => setPreviewPhotoLead(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
+              aria-label="Close photo preview"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="pr-10 mb-4">
+              <h3 className="text-base font-bold text-slate-900">
+                Customer Surface Photo — {previewPhotoLead.name}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {previewPhotoLead.serviceName} • {previewPhotoLead.phone}
+                {previewPhotoLead.photoName ? ` • ${previewPhotoLead.photoName}` : ''}
+              </p>
+            </div>
+
+            <div className="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center max-h-[70vh]">
+              <img
+                src={previewPhotoLead.photoDataUrl}
+                alt={previewPhotoLead.photoName || 'Customer inquiry surface photo'}
+                className="max-h-[68vh] w-auto object-contain"
+              />
             </div>
           </div>
         </div>

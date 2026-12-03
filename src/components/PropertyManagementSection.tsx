@@ -105,18 +105,22 @@ export const PropertyManagementSection: React.FC = () => {
       await Promise.all([
         addLead({
           type: 'property-management',
-          name: name.trim(),
-          companyName: companyName.trim(),
-          phone: phone.trim(),
-          email: email.trim(),
-          propertyAddress: propertyAddress.trim(),
-          serviceId: serviceType.toLowerCase().replace(/\s+/g, '-'),
-          serviceName: serviceType,
-          numberOfUnits,
-          preferredDate: preferredDate || 'Flexible',
-          details: additionalDetails || `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`,
+          name: name.trim().slice(0, 120),
+          companyName: companyName.trim().slice(0, 160),
+          phone: phone.trim().slice(0, 40),
+          email: email.trim().slice(0, 160),
+          propertyAddress: propertyAddress.trim().slice(0, 240),
+          serviceId: serviceType.toLowerCase().replace(/\s+/g, '-').slice(0, 80),
+          serviceName: serviceType.slice(0, 120),
+          numberOfUnits: numberOfUnits.slice(0, 80),
+          preferredDate: (preferredDate || 'Flexible').slice(0, 120),
+          details: (
+            additionalDetails ||
+            `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`
+          ).slice(0, 3000),
+          source: 'web-form',
           status: 'New',
-          notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`
+          notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`.slice(0, 400)
         }),
         netlifyPromise
       ]);

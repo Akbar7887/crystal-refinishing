@@ -1,13 +1,42 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  BUSINESS_INFO, 
-  REFINISHING_SERVICES, 
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  Timestamp
+} from 'firebase/firestore';
+import {
+  BUSINESS_INFO,
+  REFINISHING_SERVICES,
   BEFORE_AFTER_GALLERY,
   PRICING_PLANS,
-  RefinishingService, 
   BeforeAfterProject,
   PricingPlan
 } from '../data/content';
+import {
+  auth,
+  db,
+  googleProvider,
+  AUTHORIZED_ADMIN_EMAIL,
+  OperationType,
+  handleFirestoreError
+} from '../firebase';
+
+export type LeadStatus = 'New' | 'Contacted' | 'Quote Sent' | 'Scheduled' | 'Completed' | 'Archived';
 
 export interface AdminLead {
   id: string;
@@ -24,7 +53,11 @@ export interface AdminLead {
   preferredDate?: string;
   details: string;
   estimatedPrice?: string;
-  status: 'New' | 'Contacted' | 'Quote Sent' | 'Scheduled' | 'Completed' | 'Archived';
+  photoName?: string;
+  photoDataUrl?: string;
+  source?: 'web-form' | 'admin-manual' | 'legacy-migration';
+  originalCreatedAt?: string;
+  status: LeadStatus;
   notes: string;
   createdAt: string;
 }
@@ -52,12 +85,27 @@ export interface BusinessSettings {
   hours: string;
   announcementEnabled: boolean;
   announcementText: string;
-  // Aliases for compatibility
   owner?: string;
   fullName?: string;
   phone?: string;
   phoneRaw?: string;
 }
+
+export interface AdminUserInfo {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
+const VALID_STATUSES: ReadonlySet<LeadStatus> = new Set([
+  'New',
+  'Contacted',
+  'Quote Sent',
+  'Scheduled',
+  'Completed',
+  'Archived'
+]);
 
 const INITIAL_LEADS: AdminLead[] = [
   {
@@ -111,20 +159,144 @@ const INITIAL_LEADS: AdminLead[] = [
   }
 ];
 
+function sanitizeLeadId(rawId?: string): string {
+  const cleaned = (rawId || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  if (cleaned.length >= 3) return cleaned;
+  return `lead-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function normalizeStatus(status?: string): LeadStatus {
+  if (status && VALID_STATUSES.has(status as LeadStatus)) {
+    return status as LeadStatus;
+  }
+  return 'New';
+}
+
+function timestampToIso(value: unknown, fallback?: string): string {
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
+  }
+  if (value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate().toISOString();
+  }
+  if (typeof value === 'string' && value.trim()) {
+    return value;
+  }
+  return fallback || new Date().toISOString();
+}
+
+function mapDocToAdminLead(docId: string, data: Record<string, unknown>): AdminLead {
+  const originalCreatedAt =
+    typeof data.originalCreatedAt === 'string' && data.originalCreatedAt.trim()
+      ? data.originalCreatedAt
+      : undefined;
+
+  const createdAt = originalCreatedAt || timestampToIso(data.createdAt);
+
+  return {
+    id: typeof data.id === 'string' && data.id.trim() ? data.id : docId,
+    type: data.type === 'property-management' ? 'property-management' : 'residential',
+    name: typeof data.name === 'string' ? data.name : 'Customer',
+    companyName: typeof data.companyName === 'string' ? data.companyName : undefined,
+    phone: typeof data.phone === 'string' ? data.phone : 'Not provided',
+    email: typeof data.email === 'string' ? data.email : 'Not provided',
+    propertyAddress: typeof data.propertyAddress === 'string' ? data.propertyAddress : undefined,
+    zipCode: typeof data.zipCode === 'string' ? data.zipCode : undefined,
+    serviceId: typeof data.serviceId === 'string' ? data.serviceId : 'bathtub-refinishing',
+    serviceName: typeof data.serviceName === 'string' ? data.serviceName : 'Bathtub Refinishing',
+    numberOfUnits: typeof data.numberOfUnits === 'string' ? data.numberOfUnits : undefined,
+    preferredDate: typeof data.preferredDate === 'string' ? data.preferredDate : undefined,
+    details: typeof data.details === 'string' ? data.details : '',
+    estimatedPrice: typeof data.estimatedPrice === 'string' ? data.estimatedPrice : undefined,
+    photoName: typeof data.photoName === 'string' ? data.photoName : undefined,
+    photoDataUrl: typeof data.photoDataUrl === 'string' ? data.photoDataUrl : undefined,
+    source:
+      data.source === 'admin-manual' || data.source === 'legacy-migration'
+        ? data.source
+        : 'web-form',
+    originalCreatedAt,
+    status: normalizeStatus(typeof data.status === 'string' ? data.status : undefined),
+    notes: typeof data.notes === 'string' ? data.notes : '',
+    createdAt
+  };
+}
+
+function buildFirestoreLeadPayload(
+  lead: AdminLead,
+  source: 'web-form' | 'admin-manual' | 'legacy-migration',
+  preserveOriginalDate: boolean
+): Record<string, unknown> {
+  const safeId = sanitizeLeadId(lead.id);
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    type: lead.type === 'property-management' ? 'property-management' : 'residential',
+    name: (lead.name || 'Customer').trim().slice(0, 120) || 'Customer',
+    phone: (lead.phone || 'Not provided').trim().slice(0, 40) || 'Not provided',
+    email: (lead.email || 'Not provided').trim().slice(0, 160) || 'Not provided',
+    serviceId: (lead.serviceId || 'bathtub-refinishing').trim().slice(0, 80) || 'bathtub-refinishing',
+    serviceName: (lead.serviceName || 'Bathtub Refinishing').trim().slice(0, 120) || 'Bathtub Refinishing',
+    details: (lead.details || '').slice(0, 3000),
+    status: source === 'web-form' ? 'New' : normalizeStatus(lead.status),
+    notes:
+      source === 'web-form'
+        ? (lead.notes || '').slice(0, 400)
+        : (lead.notes || '').slice(0, 2000),
+    source,
+    createdAt: serverTimestamp()
+  };
+
+  if (preserveOriginalDate && lead.createdAt) {
+    payload.originalCreatedAt = String(lead.createdAt).slice(0, 64);
+  }
+  if (lead.companyName && lead.companyName.trim()) {
+    payload.companyName = lead.companyName.trim().slice(0, 160);
+  }
+  if (lead.propertyAddress && lead.propertyAddress.trim()) {
+    payload.propertyAddress = lead.propertyAddress.trim().slice(0, 240);
+  }
+  if (lead.zipCode && lead.zipCode.trim()) {
+    payload.zipCode = lead.zipCode.trim().slice(0, 20);
+  }
+  if (lead.numberOfUnits && lead.numberOfUnits.trim()) {
+    payload.numberOfUnits = lead.numberOfUnits.trim().slice(0, 80);
+  }
+  if (lead.preferredDate && lead.preferredDate.trim()) {
+    payload.preferredDate = lead.preferredDate.trim().slice(0, 120);
+  }
+  if (lead.estimatedPrice && lead.estimatedPrice.trim()) {
+    payload.estimatedPrice = lead.estimatedPrice.trim().slice(0, 80);
+  }
+  if (lead.photoName && lead.photoName.trim()) {
+    payload.photoName = lead.photoName.trim().slice(0, 200);
+  }
+  if (
+    lead.photoDataUrl &&
+    lead.photoDataUrl.length <= 250000 &&
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(lead.photoDataUrl)
+  ) {
+    payload.photoDataUrl = lead.photoDataUrl;
+  }
+
+  return payload;
+}
+
 interface AdminContextType {
   isAdminView: boolean;
   setIsAdminView: (v: boolean) => void;
+  authReady: boolean;
   isAuthenticated: boolean;
-  login: (pin: string) => boolean;
-  logout: () => void;
-  adminPin: string;
-  setAdminPin: (pin: string) => void;
-  
+  isAuthenticating: boolean;
+  authError: string;
+  adminUser: AdminUserInfo | null;
+  loginWithGoogle: () => Promise<boolean>;
+  logout: () => Promise<void>;
+  leadsSyncing: boolean;
+
   // Business settings
   businessSettings: BusinessSettings;
   updateBusinessSettings: (settings: Partial<BusinessSettings>) => void;
-  
-  // Pricing Plans (All 6 core services and custom plans)
+
+  // Pricing Plans
   pricingPlans: PricingPlan[];
   updatePricingPlan: (id: string, partial: Partial<PricingPlan>) => void;
   addPricingPlan: (plan: Omit<PricingPlan, 'id'>) => void;
@@ -135,21 +307,27 @@ interface AdminContextType {
   updateService: (id: string, partial: any) => void;
   addService: (service: any) => void;
   deleteService: (id: string) => void;
-  
+
   // Gallery
   galleryItems: AdminGalleryItem[];
   addGalleryItem: (item: Omit<AdminGalleryItem, 'id'> | AdminGalleryItem) => void;
   updateGalleryItem: (id: string, partial: Partial<AdminGalleryItem>) => void;
   deleteGalleryItem: (id: string) => void;
-  
+
   // Leads
   leads: AdminLead[];
-  addLead: (lead: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }) => Promise<AdminLead>;
-  updateLeadStatus: (id: string, status: AdminLead['status']) => void;
-  updateLeadNotes: (id: string, notes: string) => void;
-  deleteLead: (id: string) => void;
+  addLead: (
+    lead: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & {
+      status?: LeadStatus;
+      notes?: string;
+      source?: 'web-form' | 'admin-manual' | 'legacy-migration';
+    }
+  ) => Promise<AdminLead>;
+  updateLeadStatus: (id: string, status: LeadStatus) => Promise<void>;
+  updateLeadNotes: (id: string, notes: string) => Promise<void>;
+  deleteLead: (id: string) => Promise<void>;
   refreshLeads: () => Promise<void>;
-  
+
   // Reset
   resetToDefaults: () => void;
 }
@@ -157,13 +335,24 @@ interface AdminContextType {
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Navigation mode: active on /admin route (or legacy #admin hash)
   const checkAdminRoute = () => {
     const cleanPath = window.location.pathname.replace(/\/+$/, '');
     return cleanPath === '/admin' || window.location.hash === '#admin';
   };
 
   const [isAdminView, setIsAdminViewState] = useState<boolean>(checkAdminRoute);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string>('');
+  const [adminUser, setAdminUser] = useState<AdminUserInfo | null>(null);
+  const [leadsSyncing, setLeadsSyncing] = useState<boolean>(false);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+  const hasMigratedLegacyRef = useRef<boolean>(false);
+
+  if (fatalError) {
+    throw fatalError;
+  }
 
   const setIsAdminView = (value: boolean) => {
     setIsAdminViewState(value);
@@ -173,23 +362,12 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         window.history.pushState(null, '', '/admin');
       }
     } else {
-      setIsAuthenticated(false);
       if (cleanPath === '/admin' || window.location.hash === '#admin') {
         window.history.pushState(null, '', '/');
         window.dispatchEvent(new PopStateEvent('popstate'));
       }
     }
   };
-
-  // Auth State: always requires password when entering /admin (never persisted across visits)
-  const [adminPin, setAdminPinState] = useState<string>(() => {
-    return localStorage.getItem('crystal_admin_pin') || '5823';
-  });
-
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    localStorage.removeItem('crystal_admin_auth');
-    return false;
-  });
 
   // Business settings
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(() => {
@@ -215,7 +393,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           secondaryPhoneEnabled: false,
           announcementText: cleanedAnnouncement,
         };
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     }
     return {
       name: BUSINESS_INFO.name,
@@ -240,14 +418,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   });
 
-  // Pricing Plans State (All pricing cards on website)
+  // Pricing Plans State
   const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() => {
     const currentVersion = 'v4_paired_compact_photos';
     const savedVersion = localStorage.getItem('crystal_pricing_version');
     if (savedVersion === currentVersion) {
       const saved = localStorage.getItem('crystal_pricing_plans');
       if (saved) {
-        try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+        try { return JSON.parse(saved); } catch { /* ignore */ }
       }
     }
     localStorage.setItem('crystal_pricing_version', currentVersion);
@@ -259,7 +437,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [services, setServices] = useState<any[]>(() => {
     const saved = localStorage.getItem('crystal_services');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+      try { return JSON.parse(saved); } catch { /* ignore */ }
     }
     return REFINISHING_SERVICES.map(s => ({
       ...s,
@@ -269,7 +447,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   });
 
-  // Gallery State (with versioned merge so new real-work photos appear cleanly while preserving custom admin uploads)
+  // Gallery State
   const [galleryItems, setGalleryItems] = useState<AdminGalleryItem[]>(() => {
     const galleryVersion = 'v2_15_real_work_photos';
     const savedVersion = localStorage.getItem('crystal_gallery_version');
@@ -281,7 +459,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed;
         }
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     }
 
     let customUploads: AdminGalleryItem[] = [];
@@ -295,7 +473,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             (item: AdminGalleryItem) => item && item.id && !defaultIds.has(item.id) && !deprecatedIds.has(item.id)
           );
         }
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     }
 
     const merged = [...customUploads, ...BEFORE_AFTER_GALLERY];
@@ -306,14 +484,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return merged;
   });
 
-  // Leads
+  // Leads State (initially preserves existing browser localStorage records without overwriting)
   const [leads, setLeads] = useState<AdminLead[]>(() => {
     const saved = localStorage.getItem('crystal_leads');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     }
     return INITIAL_LEADS;
   });
@@ -326,35 +504,201 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const mergeLeads = (serverLeads: AdminLead[], localLeads: AdminLead[]): AdminLead[] => {
+  const mergeLeads = useCallback((cloudLeads: AdminLead[], localLeads: AdminLead[]): AdminLead[] => {
     const map = new Map<string, AdminLead>();
-    for (const item of serverLeads) {
-      if (item && item.id) map.set(item.id, item);
+    for (const item of cloudLeads) {
+      if (item && item.id) {
+        map.set(sanitizeLeadId(item.id), item);
+      }
     }
     for (const item of localLeads) {
-      if (item && item.id && !map.has(item.id)) {
-        map.set(item.id, item);
+      if (item && item.id) {
+        const safeId = sanitizeLeadId(item.id);
+        if (!map.has(safeId)) {
+          map.set(safeId, { ...item, id: safeId });
+        }
       }
     }
     return Array.from(map.values()).sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  };
+  }, []);
 
-  const refreshLeads = async () => {
+  const verifyAuthorizedAdmin = useCallback(async (user: User): Promise<boolean> => {
+    if (!user.emailVerified) {
+      return false;
+    }
+    if (user.email?.toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
+      return true;
+    }
     try {
-      const response = await fetch('/api/leads');
-      if (!response.ok) return;
-      const data = await response.json();
-      if (Array.isArray(data.leads)) {
-        setLeads(prev => {
-          const merged = mergeLeads(data.leads, prev);
+      const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+      return adminDoc.exists();
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    localStorage.removeItem('crystal_admin_auth');
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setIsAuthenticated(false);
+        setAdminUser(null);
+        setAuthReady(true);
+        hasMigratedLegacyRef.current = false;
+        return;
+      }
+
+      const authorized = await verifyAuthorizedAdmin(user);
+      if (authorized) {
+        setAdminUser({
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+          photoURL: user.photoURL
+        });
+        setIsAuthenticated(true);
+        setAuthError('');
+      } else {
+        setIsAuthenticated(false);
+        setAdminUser(null);
+        setAuthError(
+          `Access denied for ${user.email || 'this account'}. Please sign in with ${AUTHORIZED_ADMIN_EMAIL}.`
+        );
+        await signOut(auth).catch(() => undefined);
+      }
+      setAuthReady(true);
+    });
+
+    return () => unsubscribe();
+  }, [verifyAuthorizedAdmin]);
+
+  // Non-destructive migration of existing localStorage / local dev server leads into Firestore once when admin connects
+  const migrateUnstoredLegacyLeads = useCallback(async (existingCloudIds: Set<string>) => {
+    if (hasMigratedLegacyRef.current) return;
+    hasMigratedLegacyRef.current = true;
+
+    const candidates: AdminLead[] = [];
+    const saved = localStorage.getItem('crystal_leads');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && typeof item === 'object' && item.id) {
+              candidates.push(item as AdminLead);
+            }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
+    try {
+      const res = await fetch('/api/leads');
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+        const data = await res.json();
+        if (Array.isArray(data.leads)) {
+          for (const item of data.leads) {
+            if (item && typeof item === 'object' && item.id) {
+              candidates.push(item as AdminLead);
+            }
+          }
+        }
+      }
+    } catch {
+      /* Static host fallback */
+    }
+
+    const seen = new Set<string>();
+    for (const candidate of candidates) {
+      const safeId = sanitizeLeadId(candidate.id);
+      if (seen.has(safeId) || existingCloudIds.has(safeId)) {
+        continue;
+      }
+      seen.add(safeId);
+
+      const payload = buildFirestoreLeadPayload(
+        { ...candidate, id: safeId },
+        'legacy-migration',
+        true
+      );
+      try {
+        await setDoc(doc(db, 'leads', safeId), payload);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `leads/${safeId}`);
+      }
+    }
+  }, []);
+
+  // Real-time Firestore listener (ONLY active when authReady && isAuthenticated)
+  useEffect(() => {
+    if (!authReady || !isAuthenticated) {
+      return;
+    }
+
+    setLeadsSyncing(true);
+    const leadsQuery = query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
+
+    const unsubscribe = onSnapshot(
+      leadsQuery,
+      (snapshot) => {
+        const cloudLeads: AdminLead[] = [];
+        const cloudIds = new Set<string>();
+
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          const mapped = mapDocToAdminLead(docSnap.id, data);
+          cloudLeads.push(mapped);
+          cloudIds.add(sanitizeLeadId(mapped.id));
+        });
+
+        setLeads((prev) => {
+          const merged = mergeLeads(cloudLeads, prev);
           persistLeadsLocally(merged);
           return merged;
         });
+        setLeadsSyncing(false);
+
+        void migrateUnstoredLegacyLeads(cloudIds).catch((err) => {
+          setFatalError(err instanceof Error ? err : new Error(String(err)));
+        });
+      },
+      (error) => {
+        setLeadsSyncing(false);
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'leads');
+        } catch (wrappedError) {
+          setFatalError(wrappedError instanceof Error ? wrappedError : new Error(String(wrappedError)));
+        }
       }
-    } catch {
-      // Offline / static host fallback uses localStorage
+    );
+
+    return () => unsubscribe();
+  }, [authReady, isAuthenticated, mergeLeads, migrateUnstoredLegacyLeads]);
+
+  const refreshLeads = async () => {
+    if (!isAuthenticated) {
+      return;
+    }
+    setLeadsSyncing(true);
+    try {
+      const leadsQuery = query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
+      const snapshot = await getDocs(leadsQuery);
+      const cloudLeads: AdminLead[] = [];
+      snapshot.forEach((docSnap) => {
+        cloudLeads.push(mapDocToAdminLead(docSnap.id, docSnap.data() as Record<string, unknown>));
+      });
+      setLeads((prev) => {
+        const merged = mergeLeads(cloudLeads, prev);
+        persistLeadsLocally(merged);
+        return merged;
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'leads');
+    } finally {
+      setLeadsSyncing(false);
     }
   };
 
@@ -370,7 +714,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setServices(prev => prev.filter(s => s.id !== id));
   };
 
-  // Gallery mutators (persist synchronously to surface storage quota errors immediately)
+  // Gallery mutators
   const persistGallery = (nextItems: AdminGalleryItem[]) => {
     localStorage.setItem('crystal_gallery', JSON.stringify(nextItems));
   };
@@ -414,7 +758,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPricingPlans(prev => prev.filter(p => p.id !== id));
   };
 
-  // Sync to localStorage
+  // Sync settings/pricing/leads locally
   useEffect(() => {
     localStorage.setItem('crystal_business_settings', JSON.stringify(businessSettings));
   }, [businessSettings]);
@@ -426,58 +770,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     persistLeadsLocally(leads);
   }, [leads]);
-
-  // Load leads from server and sync across browser tabs
-  useEffect(() => {
-    refreshLeads();
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'crystal_leads' && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) setLeads(parsed);
-        } catch { /* ignore */ }
-      }
-    };
-
-    const channel =
-      typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel('crystal_refinishing_leads')
-        : null;
-
-    if (channel) {
-      channel.onmessage = (event) => {
-        if (event.data?.type === 'LEADS_UPDATED') {
-          const saved = localStorage.getItem('crystal_leads');
-          if (saved) {
-            try {
-              const parsed = JSON.parse(saved);
-              if (Array.isArray(parsed)) setLeads(parsed);
-            } catch { /* ignore */ }
-          }
-          refreshLeads();
-        }
-      };
-    }
-
-    const handleFocus = () => {
-      refreshLeads();
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('focus', handleFocus);
-      channel?.close();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (isAdminView) {
-      refreshLeads();
-    }
-  }, [isAdminView, isAuthenticated]);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -491,28 +783,43 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  const login = (password: string) => {
-    const entered = password.trim();
-    const hasCustomPassword = Boolean(localStorage.getItem('crystal_admin_pin'));
-    const isValid = hasCustomPassword
-      ? entered === adminPin.trim()
-      : entered === adminPin.trim() || entered === 'admin123';
-
-    if (entered.length > 0 && isValid) {
+  const loginWithGoogle = async (): Promise<boolean> => {
+    setIsAuthenticating(true);
+    setAuthError('');
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      const authorized = await verifyAuthorizedAdmin(credential.user);
+      if (!authorized) {
+        setAuthError(
+          `Access denied for ${credential.user.email || 'this account'}. Only authorized administrator (${AUTHORIZED_ADMIN_EMAIL}) can access inquiries.`
+        );
+        await signOut(auth).catch(() => undefined);
+        return false;
+      }
       setIsAuthenticated(true);
       return true;
+    } catch (error: unknown) {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${window.location.hostname}" is not yet in Firebase Authentication → Authorized Domains. Add it in Firebase Console to sign in here.`
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setAuthError('Sign-in popup was closed before completing.');
+      } else {
+        setAuthError('Google sign-in failed. Please try again.');
+      }
+      return false;
+    } finally {
+      setIsAuthenticating(false);
     }
-    return false;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await signOut(auth).catch(() => undefined);
     setIsAuthenticated(false);
+    setAdminUser(null);
     localStorage.removeItem('crystal_admin_auth');
-  };
-
-  const setAdminPin = (newPin: string) => {
-    setAdminPinState(newPin);
-    localStorage.setItem('crystal_admin_pin', newPin);
   };
 
   const updateBusinessSettings = (partial: Partial<BusinessSettings>) => {
@@ -528,90 +835,122 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const addLead = async (
-    leadData: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }
+    leadData: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & {
+      status?: LeadStatus;
+      notes?: string;
+      source?: 'web-form' | 'admin-manual' | 'legacy-migration';
+    }
   ): Promise<AdminLead> => {
+    const newId = sanitizeLeadId(`lead-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+    const effectiveSource = leadData.source || (isAuthenticated && isAdminView ? 'admin-manual' : 'web-form');
+
     const newLead: AdminLead = {
       ...leadData,
-      id: `lead-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      status: leadData.status || 'New',
+      id: newId,
+      status: effectiveSource === 'web-form' ? 'New' : normalizeStatus(leadData.status),
       notes: leadData.notes || '',
+      source: effectiveSource,
       createdAt: new Date().toISOString()
     };
 
-    setLeads(prev => {
+    setLeads((prev) => {
       const next = [newLead, ...prev];
       persistLeadsLocally(next);
       return next;
     });
     notifyLeadsChanged();
 
+    // Persist directly to Firebase Firestore central database
+    const firestorePayload = buildFirestoreLeadPayload(newLead, effectiveSource, false);
     try {
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
-      const response = await fetch('/api/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newLead),
-        keepalive: true,
-        signal: controller.signal
-      });
-      window.clearTimeout(timeoutId);
-      if (response.ok) {
-        const data = await response.json();
-        if (data?.lead?.id) {
-          return data.lead as AdminLead;
-        }
-      }
-    } catch {
-      /* Offline or static host fallback uses localStorage */
+      await setDoc(doc(db, 'leads', newId), firestorePayload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `leads/${newId}`);
     }
+
+    // Best-effort local dev server backup when running Express preview
+    void fetch('/api/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newLead),
+      keepalive: true
+    }).catch(() => undefined);
 
     return newLead;
   };
 
-  const updateLeadStatus = (id: string, status: AdminLead['status']) => {
-    setLeads(prev => {
-      const next = prev.map(l => l.id === id ? { ...l, status } : l);
+  const updateLeadStatus = async (id: string, status: LeadStatus) => {
+    const safeId = sanitizeLeadId(id);
+    setLeads((prev) => {
+      const next = prev.map(l => sanitizeLeadId(l.id) === safeId ? { ...l, status } : l);
       persistLeadsLocally(next);
       return next;
     });
     notifyLeadsChanged();
+
+    try {
+      await updateDoc(doc(db, 'leads', safeId), {
+        status: normalizeStatus(status),
+        updatedAt: serverTimestamp()
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
+    }
 
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
-    }).catch(() => { /* ignore */ });
+    }).catch(() => undefined);
   };
 
-  const updateLeadNotes = (id: string, notes: string) => {
-    setLeads(prev => {
-      const next = prev.map(l => l.id === id ? { ...l, notes } : l);
+  const updateLeadNotes = async (id: string, notes: string) => {
+    const safeId = sanitizeLeadId(id);
+    const trimmedNotes = (notes || '').slice(0, 2000);
+    setLeads((prev) => {
+      const next = prev.map(l => sanitizeLeadId(l.id) === safeId ? { ...l, notes: trimmedNotes } : l);
       persistLeadsLocally(next);
       return next;
     });
     notifyLeadsChanged();
+
+    try {
+      await updateDoc(doc(db, 'leads', safeId), {
+        notes: trimmedNotes,
+        updatedAt: serverTimestamp()
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
+    }
 
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes })
-    }).catch(() => { /* ignore */ });
+      body: JSON.stringify({ notes: trimmedNotes })
+    }).catch(() => undefined);
   };
 
-  const deleteLead = (id: string) => {
-    setLeads(prev => {
-      const next = prev.filter(l => l.id !== id);
+  const deleteLead = async (id: string) => {
+    const safeId = sanitizeLeadId(id);
+    setLeads((prev) => {
+      const next = prev.filter(l => sanitizeLeadId(l.id) !== safeId && l.id !== id);
       persistLeadsLocally(next);
       return next;
     });
     notifyLeadsChanged();
 
+    try {
+      await deleteDoc(doc(db, 'leads', safeId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `leads/${safeId}`);
+    }
+
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {
       method: 'DELETE'
-    }).catch(() => { /* ignore */ });
+    }).catch(() => undefined);
   };
 
+  // Never overwrite or delete customer inquiries during settings reset
   const resetToDefaults = () => {
     localStorage.removeItem('crystal_business_settings');
     localStorage.removeItem('crystal_pricing_plans');
@@ -619,7 +958,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.removeItem('crystal_services');
     localStorage.removeItem('crystal_gallery');
     localStorage.removeItem('crystal_gallery_version');
-    localStorage.removeItem('crystal_leads');
     setBusinessSettings({
       name: BUSINESS_INFO.name,
       tagline: BUSINESS_INFO.tagline,
@@ -640,7 +978,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     setPricingPlans(PRICING_PLANS);
     setGalleryItems(BEFORE_AFTER_GALLERY);
-    setLeads(INITIAL_LEADS);
   };
 
   return (
@@ -648,11 +985,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         isAdminView,
         setIsAdminView,
+        authReady,
         isAuthenticated,
-        login,
+        isAuthenticating,
+        authError,
+        adminUser,
+        loginWithGoogle,
         logout,
-        adminPin,
-        setAdminPin,
+        leadsSyncing,
         businessSettings,
         updateBusinessSettings,
         pricingPlans,

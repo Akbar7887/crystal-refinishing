@@ -16,6 +16,7 @@ import { MobileQuickBar } from './components/MobileQuickBar';
 import { FlyerModal } from './components/FlyerModal';
 import { AdminPortal } from './components/admin/AdminPortal';
 import { AdminProvider, useAdmin } from './context/AdminContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PagePath, PAGE_TITLES, normalizePagePath, navigateToPage } from './utils/routes';
 
 function WebsiteContent() {
@@ -154,9 +155,11 @@ function WebsiteContent() {
 
 export function App() {
   return (
-    <AdminProvider>
-      <WebsiteContent />
-    </AdminProvider>
+    <ErrorBoundary>
+      <AdminProvider>
+        <WebsiteContent />
+      </AdminProvider>
+    </ErrorBoundary>
   );
 }
 

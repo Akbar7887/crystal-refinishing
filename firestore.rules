@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'akbarsoftdev@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+        'id', 'type', 'name', 'phone', 'email', 'serviceId', 'serviceName', 'details', 'status', 'notes', 'source', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'type', 'name', 'phone', 'email', 'serviceId', 'serviceName', 'details', 'status', 'notes', 'source',
+        'companyName', 'propertyAddress', 'zipCode', 'numberOfUnits', 'preferredDate', 'estimatedPrice',
+        'photoName', 'photoDataUrl', 'originalCreatedAt', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.type in ['residential', 'property-management']
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+      && data.email is string && data.email.size() >= 1 && data.email.size() <= 160
+      && data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 80
+      && data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 120
+      && data.details is string && data.details.size() <= 3000
+      && data.status in ['New', 'Contacted', 'Quote Sent', 'Scheduled', 'Completed', 'Archived']
+      && data.notes is string && data.notes.size() <= 2000
+      && data.source in ['web-form', 'admin-manual', 'legacy-migration']
+      && isValidOptionalString(data, 'companyName', 160)
+      && isValidOptionalString(data, 'propertyAddress', 240)
+      && isValidOptionalString(data, 'zipCode', 20)
+      && isValidOptionalString(data, 'numberOfUnits', 80)
+      && isValidOptionalString(data, 'preferredDate', 120)
+      && isValidOptionalString(data, 'estimatedPrice', 80)
+      && isValidOptionalString(data, 'photoName', 200)
+      && (!('photoDataUrl' in data) || (
+        data.photoDataUrl is string
+        && data.photoDataUrl.size() <= 250000
+        && data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      ))
+      && isValidOptionalString(data, 'originalCreatedAt', 64)
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidPublicLeadCreate(data) {
+      return isValidLead(data)
+        && data.phone.size() >= 7
+        && data.status == 'New'
+        && data.source == 'web-form'
+        && data.notes.size() <= 400
+        && !('updatedAt' in data)
+        && !('originalCreatedAt' in data)
+        && data.createdAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidOptionalString(data, 'displayName', 120)
+        && isValidOptionalString(data, 'addedBy', 128)
+        && data.createdAt is timestamp;
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(leadId)
+        && incoming().id == leadId
+        && (
+          isValidPublicLeadCreate(incoming())
+          || (
+            isAdmin()
+            && isValidLead(incoming())
+            && incoming().createdAt == request.time
+            && !('updatedAt' in incoming())
+          )
+        );
+      allow update: if isValidId(leadId)
+        && isAdmin()
+        && isValidLead(incoming())
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'estimatedPrice', 'details', 'zipCode', 'updatedAt']);
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isBootstrappedAdmin() || (isVerified() && request.auth.uid == adminId));
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isValidId(adminId)
+        && isBootstrappedAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+  }
+}

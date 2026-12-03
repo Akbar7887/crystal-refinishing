@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Customer estimate or property management inquiry submitted via website forms or recorded manually in Admin Portal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document ID matching path leadId",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["residential", "property-management"],
+          "description": "Inquiry channel category"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer full name"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40,
+          "description": "Customer phone number"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Customer email address or 'Not provided'"
+        },
+        "serviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Normalized service identifier"
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable service requested"
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Inquiry description or surface condition details"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Quote Sent", "Scheduled", "Completed", "Archived"],
+          "description": "Admin workflow status"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Internal admin notes"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["web-form", "admin-manual", "legacy-migration"],
+          "description": "Origin of the inquiry record"
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "propertyAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "zipCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "numberOfUnits": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "preferredDate": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "estimatedPrice": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "photoName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Compressed image preview data URL"
+        },
+        "originalCreatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Original ISO timestamp preserved from legacy/local records"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server last update timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "phone",
+        "email",
+        "serviceId",
+        "serviceName",
+        "details",
+        "status",
+        "notes",
+        "source",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator directory entry",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": {
+        "$ref": "#/entities/Lead"
+      },
+      "description": "Customer inquiries and quote requests accessible only to verified admins for read/update/delete, and creatable with strict validation from public forms."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized administrator accounts managed by the bootstrapped owner admin."
+    }
+  }
+}

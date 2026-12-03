@@ -19,6 +19,7 @@ import {
 import { BUSINESS_INFO, REFINISHING_SERVICES, BRAND_ASSETS } from '../data/content';
 import { useAdmin } from '../context/AdminContext';
 import { trackGoogleAdsConversion } from '../utils/analytics';
+import { compressImageForLead } from '../utils/imageCompression';
 
 interface LeadCaptureFormProps {
   initialServiceId?: string;
@@ -189,18 +190,27 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
           })()
         : Promise.resolve();
 
-      // Save lead into Admin storage & server backend
+      const compressedPhotoDataUrl = selectedPhoto
+        ? await compressImageForLead(selectedPhoto)
+        : undefined;
+
+      // Save lead into Firebase Firestore central database & submit Netlify Form notification
       await Promise.all([
         addLead({
           type: 'residential',
-          name: fullName.trim(),
-          phone: phone.trim(),
-          email: cleanEmail || 'Not provided',
-          serviceId: serviceNeeded.toLowerCase().replace(/\s+/g, '-'),
-          serviceName: serviceNeeded,
-          details: cleanMessage + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : ''),
+          name: fullName.trim().slice(0, 120),
+          phone: phone.trim().slice(0, 40),
+          email: (cleanEmail || 'Not provided').slice(0, 160),
+          serviceId: serviceNeeded.toLowerCase().replace(/\s+/g, '-').slice(0, 80),
+          serviceName: serviceNeeded.slice(0, 120),
+          details: (
+            cleanMessage + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : '')
+          ).slice(0, 3000),
+          photoName: selectedPhoto ? selectedPhoto.name.slice(0, 200) : undefined,
+          photoDataUrl: compressedPhotoDataUrl,
+          source: 'web-form',
           status: 'New',
-          notes: `Submitted via Contact / Free Estimate form. Phone: ${phone.trim()}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`
+          notes: `Submitted via Contact / Free Estimate form. Phone: ${phone.trim()}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`.slice(0, 400)
         }),
         netlifyPromise
       ]);
