@@ -27,16 +27,16 @@ export const PropertyManagementSection: React.FC = () => {
 
   const handlePhoneChange = (val: string) => {
     let digits = val.replace(/\D/g, '');
-    if (digits.length === 11 && digits.startsWith('1')) {
+    if (digits.length > 10 && digits.startsWith('1')) {
       digits = digits.slice(1);
     }
+    digits = digits.slice(0, 10);
+
     let formatted = digits;
     if (digits.length > 3 && digits.length <= 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    } else if (digits.length > 6 && digits.length <= 10) {
+    } else if (digits.length > 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
-    } else if (digits.length > 10) {
-      formatted = digits.slice(0, 15);
     }
     setPhone(formatted);
     if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
@@ -48,8 +48,8 @@ export const PropertyManagementSection: React.FC = () => {
     if (!name.trim()) errs.name = 'Contact name is required';
     if (!companyName.trim()) errs.companyName = 'Company / Property name is required';
     const cleanDigits = phone.replace(/\D/g, '');
-    if (!phone.trim() || cleanDigits.length < 7) {
-      errs.phone = 'Valid phone number (at least 7 digits) is required';
+    if (!phone.trim() || cleanDigits.length < 10) {
+      errs.phone = 'Valid 10-digit phone number is required (e.g. 512-905-5823)';
     }
     if (!email.trim() || !email.includes('@')) {
       errs.email = 'Valid email address is required';
@@ -329,9 +329,11 @@ export const PropertyManagementSection: React.FC = () => {
                       </label>
                       <input
                         type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
                         value={phone}
                         onChange={(e) => handlePhoneChange(e.target.value)}
-                        placeholder="512-000-0000"
+                        placeholder="512-905-5823"
                         className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0284c7] ${
                           errors.phone ? 'border-red-500 bg-red-50/20' : 'border-slate-200'
                         }`}

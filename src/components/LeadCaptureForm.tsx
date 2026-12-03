@@ -69,19 +69,19 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
     }
   }, [initialServiceId, initialDetails]);
 
-  // Phone auto-formatter (512-xxx-xxxx, supports optional leading 1)
+  // Phone auto-formatter (512-905-5823, 10 digits max with optional leading +1)
   const handlePhoneChange = (val: string) => {
     let digits = val.replace(/\D/g, '');
-    if (digits.length === 11 && digits.startsWith('1')) {
+    if (digits.length > 10 && digits.startsWith('1')) {
       digits = digits.slice(1);
     }
+    digits = digits.slice(0, 10);
+
     let formatted = digits;
     if (digits.length > 3 && digits.length <= 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    } else if (digits.length > 6 && digits.length <= 10) {
+    } else if (digits.length > 6) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
-    } else if (digits.length > 10) {
-      formatted = digits.slice(0, 15);
     }
     setPhone(formatted);
     if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
@@ -121,8 +121,8 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
     const errs: Record<string, string> = {};
     if (!fullName.trim()) errs.fullName = 'Full Name is required';
     const cleanDigits = phone.replace(/\D/g, '');
-    if (!phone.trim() || cleanDigits.length < 7) {
-      errs.phone = 'Please enter a valid phone number (at least 7 digits)';
+    if (!phone.trim() || cleanDigits.length < 10) {
+      errs.phone = 'Please enter a valid 10-digit phone number (e.g. 512-905-5823)';
     }
     if (!serviceNeeded.trim()) {
       errs.serviceNeeded = 'Please select a service';
@@ -437,6 +437,8 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                           <input
                             ref={phoneInputRef}
                             type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
                             value={phone}
                             onChange={(e) => handlePhoneChange(e.target.value)}
                             placeholder="512-905-5823"
