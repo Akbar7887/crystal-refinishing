@@ -27,7 +27,11 @@ import {
   ArrowLeft,
   Globe,
   RefreshCw,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Mail,
+  MapPin,
+  Building2,
+  Calendar
 } from 'lucide-react';
 import { useAdmin, AdminLead } from '../../context/AdminContext';
 import { ServiceItem, BRAND_ASSETS, PricingPlan } from '../../data/content';
@@ -66,6 +70,17 @@ export const AdminPortal: React.FC = () => {
   } = useAdmin();
 
   const [previewPhotoLead, setPreviewPhotoLead] = useState<AdminLead | null>(null);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [detailNotesText, setDetailNotesText] = useState('');
+  const [detailNotesSaved, setDetailNotesSaved] = useState(false);
+
+  const openLeadDetails = (lead: AdminLead) => {
+    setSelectedLeadId(lead.id);
+    setDetailNotesText(lead.notes || '');
+    setDetailNotesSaved(false);
+  };
+
+  const activeDetailLead = selectedLeadId ? leads.find(l => l.id === selectedLeadId) || null : null;
 
   // Active tab in admin
   const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'pricing' | 'services' | 'gallery' | 'settings' | 'hosting'>('overview');
@@ -536,7 +551,11 @@ export const AdminPortal: React.FC = () => {
 
               <div className="divide-y divide-slate-100">
                 {leads.slice(0, 4).map(lead => (
-                  <div key={lead.id} className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors">
+                  <div
+                    key={lead.id}
+                    onClick={() => openLeadDetails(lead)}
+                    className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-blue-50/40 transition-colors cursor-pointer"
+                  >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900 text-sm">{lead.name}</span>
@@ -563,7 +582,10 @@ export const AdminPortal: React.FC = () => {
                         {lead.photoDataUrl && (
                           <button
                             type="button"
-                            onClick={() => setPreviewPhotoLead(lead)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewPhotoLead(lead);
+                            }}
                             className="inline-flex items-center gap-1 text-[#0062ff] font-bold hover:underline cursor-pointer"
                           >
                             <ImageIcon className="w-3 h-3" />
@@ -573,7 +595,15 @@ export const AdminPortal: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => openLeadDetails(lead)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Details</span>
+                      </button>
                       <a
                         href={`tel:${lead.phone}`}
                         className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#0062ff] hover:bg-blue-100 text-xs font-bold flex items-center gap-1"
@@ -685,7 +715,11 @@ export const AdminPortal: React.FC = () => {
                       </tr>
                     ) : (
                       filteredLeads.map(lead => (
-                        <tr key={lead.id} className="hover:bg-slate-50 transition-colors">
+                        <tr
+                          key={lead.id}
+                          onClick={() => openLeadDetails(lead)}
+                          className="hover:bg-blue-50/40 transition-colors cursor-pointer"
+                        >
                           
                           {/* Date */}
                           <td className="py-3.5 px-4 whitespace-nowrap text-slate-500">
@@ -698,7 +732,7 @@ export const AdminPortal: React.FC = () => {
                           {/* Customer */}
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                              <span>{lead.name}</span>
+                              <span className="hover:text-[#0062ff] transition-colors">{lead.name}</span>
                               {lead.type === 'property-management' && (
                                 <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
                                   Commercial
@@ -706,7 +740,11 @@ export const AdminPortal: React.FC = () => {
                               )}
                             </div>
                             <div className="text-slate-500 flex flex-col gap-0.5 mt-0.5">
-                              <a href={`tel:${lead.phone}`} className="hover:text-[#0062ff] flex items-center gap-1 font-mono">
+                              <a
+                                href={`tel:${lead.phone}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="hover:text-[#0062ff] flex items-center gap-1 font-mono w-fit"
+                              >
                                 <Phone className="w-3 h-3 text-blue-500" />
                                 <span>{lead.phone}</span>
                               </a>
@@ -732,7 +770,10 @@ export const AdminPortal: React.FC = () => {
                             {lead.photoDataUrl ? (
                               <button
                                 type="button"
-                                onClick={() => setPreviewPhotoLead(lead)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPreviewPhotoLead(lead);
+                                }}
                                 className="mt-1.5 inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0062ff] text-[11px] font-bold transition-colors cursor-pointer"
                               >
                                 <img
@@ -761,11 +802,11 @@ export const AdminPortal: React.FC = () => {
                           </td>
 
                           {/* Status Dropdown */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             <select
                               value={lead.status}
                               onChange={(e) => updateLeadStatus(lead.id, e.target.value as AdminLead['status'])}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none ${
+                              className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none cursor-pointer ${
                                 lead.status === 'New' ? 'bg-blue-50 text-blue-700 border-blue-200' :
                                 lead.status === 'Contacted' ? 'bg-purple-50 text-purple-700 border-purple-200' :
                                 lead.status === 'Quote Sent' ? 'bg-amber-50 text-amber-700 border-amber-200' :
@@ -784,13 +825,13 @@ export const AdminPortal: React.FC = () => {
                           </td>
 
                           {/* Notes */}
-                          <td className="py-3.5 px-4 max-w-[180px]">
+                          <td className="py-3.5 px-4 max-w-[180px]" onClick={(e) => e.stopPropagation()}>
                             <button
                               onClick={() => {
                                 setSelectedLeadForNotes(lead);
                                 setLeadNotesText(lead.notes || '');
                               }}
-                              className="text-left w-full hover:text-[#0062ff] transition-colors"
+                              className="text-left w-full hover:text-[#0062ff] transition-colors cursor-pointer"
                             >
                               {lead.notes ? (
                                 <span className="line-clamp-2 text-slate-700 text-[11px] italic">"{lead.notes}"</span>
@@ -803,8 +844,16 @@ export const AdminPortal: React.FC = () => {
                           </td>
 
                           {/* Actions */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openLeadDetails(lead)}
+                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
+                                title="View Full Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
                               <a
                                 href={`tel:${lead.phone}`}
                                 className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
@@ -825,7 +874,7 @@ export const AdminPortal: React.FC = () => {
                                     deleteLead(lead.id);
                                   }
                                 }}
-                                className="p-1.5 rounded-lg bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                className="p-1.5 rounded-lg bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                                 title="Delete Lead"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1862,10 +1911,323 @@ export const AdminPortal: React.FC = () => {
         </div>
       )}
 
+      {/* MODAL: Full Inquiry Details Form */}
+      {activeDetailLead && (
+        <div
+          onClick={() => setSelectedLeadId(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 relative max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            {/* Header */}
+            <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    {activeDetailLead.name}
+                  </h3>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                    activeDetailLead.type === 'property-management'
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'bg-blue-100 text-blue-700'
+                  }`}>
+                    {activeDetailLead.type === 'property-management' ? 'Commercial / Property Mgmt' : 'Residential'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                  <span>
+                    Submitted {new Date(activeDetailLead.createdAt).toLocaleDateString([], {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric'
+                    })} at {new Date(activeDetailLead.createdAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedLeadId(null)}
+                className="p-2 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+                aria-label="Close inquiry details"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
+              {/* Contact & Service Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                    Phone Number
+                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <a
+                      href={`tel:${activeDetailLead.phone}`}
+                      className="font-mono font-bold text-slate-900 hover:text-[#0062ff] flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#0062ff]" />
+                      <span>{activeDetailLead.phone}</span>
+                    </a>
+                    <div className="flex items-center gap-1">
+                      <a
+                        href={`tel:${activeDetailLead.phone}`}
+                        className="px-2 py-1 rounded-lg bg-blue-100 text-blue-700 text-[11px] font-bold hover:bg-blue-200"
+                      >
+                        Call
+                      </a>
+                      <a
+                        href={`sms:${activeDetailLead.phone}`}
+                        className="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-bold hover:bg-emerald-200"
+                      >
+                        SMS
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                    Email Address
+                  </span>
+                  {activeDetailLead.email && activeDetailLead.email !== 'Not provided' ? (
+                    <a
+                      href={`mailto:${activeDetailLead.email}`}
+                      className="font-semibold text-slate-900 hover:text-[#0062ff] flex items-center gap-1.5 break-all"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#0062ff] shrink-0" />
+                      <span>{activeDetailLead.email}</span>
+                    </a>
+                  ) : (
+                    <span className="text-slate-400 italic flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5" /> Not provided
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                    Service Needed
+                  </span>
+                  <div className="font-bold text-[#0c1e3d] flex flex-wrap items-center gap-2">
+                    <span>{activeDetailLead.serviceName}</span>
+                    {activeDetailLead.estimatedPrice && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        Est: {activeDetailLead.estimatedPrice}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                    Status
+                  </span>
+                  <select
+                    value={activeDetailLead.status}
+                    onChange={(e) => void updateLeadStatus(activeDetailLead.id, e.target.value as AdminLead['status'])}
+                    className={`w-full px-3 py-1.5 rounded-xl text-xs font-bold border focus:outline-none cursor-pointer ${
+                      activeDetailLead.status === 'New' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                      activeDetailLead.status === 'Contacted' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                      activeDetailLead.status === 'Quote Sent' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                      activeDetailLead.status === 'Scheduled' ? 'bg-teal-50 text-teal-700 border-teal-200' :
+                      activeDetailLead.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                      'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <option value="New">New</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Quote Sent">Quote Sent</option>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Commercial / Location Fields if present */}
+              {(activeDetailLead.companyName || activeDetailLead.propertyAddress || activeDetailLead.zipCode || activeDetailLead.numberOfUnits || activeDetailLead.preferredDate) && (
+                <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {activeDetailLead.companyName && (
+                    <div className="flex items-start gap-2">
+                      <Building2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Company / Property</span>
+                        <strong className="text-slate-900">{activeDetailLead.companyName}</strong>
+                      </div>
+                    </div>
+                  )}
+                  {activeDetailLead.propertyAddress && (
+                    <div className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Property Address</span>
+                        <strong className="text-slate-900">{activeDetailLead.propertyAddress}</strong>
+                      </div>
+                    </div>
+                  )}
+                  {activeDetailLead.zipCode && (
+                    <div className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Austin ZIP</span>
+                        <strong className="text-slate-900 font-mono">{activeDetailLead.zipCode}</strong>
+                      </div>
+                    </div>
+                  )}
+                  {activeDetailLead.numberOfUnits && (
+                    <div className="flex items-start gap-2">
+                      <Building2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Number of Units</span>
+                        <strong className="text-slate-900">{activeDetailLead.numberOfUnits}</strong>
+                      </div>
+                    </div>
+                  )}
+                  {activeDetailLead.preferredDate && (
+                    <div className="flex items-start gap-2">
+                      <Calendar className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Preferred Date / Window</span>
+                        <strong className="text-slate-900">{activeDetailLead.preferredDate}</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Full Customer Message / Details */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Customer Message / Surface Details
+                </span>
+                <p className="text-slate-800 whitespace-pre-wrap leading-relaxed">
+                  {activeDetailLead.details || 'No additional details provided.'}
+                </p>
+              </div>
+
+              {/* Attached Photo */}
+              {(activeDetailLead.photoDataUrl || activeDetailLead.photoName) && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Attached Surface Photo
+                    </span>
+                    {activeDetailLead.photoName && (
+                      <span className="text-[11px] text-slate-500 font-mono truncate max-w-[260px]">
+                        {activeDetailLead.photoName}
+                      </span>
+                    )}
+                  </div>
+                  {activeDetailLead.photoDataUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPhotoLead(activeDetailLead)}
+                      className="w-full rounded-xl overflow-hidden border border-slate-200 bg-white hover:opacity-95 transition-opacity cursor-pointer group relative"
+                    >
+                      <img
+                        src={activeDetailLead.photoDataUrl}
+                        alt={activeDetailLead.photoName || 'Customer uploaded surface'}
+                        className="max-h-72 w-full object-contain bg-slate-100"
+                      />
+                      <span className="block py-1.5 text-[11px] font-bold text-[#0062ff] bg-blue-50 border-t border-blue-100">
+                        Click to enlarge photo
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-slate-400" />
+                      <span>Photo file attached in email notification: {activeDetailLead.photoName}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Internal Notes Editor */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Internal Admin Notes
+                  </label>
+                  {detailNotesSaved && (
+                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  value={detailNotesText}
+                  onChange={(e) => {
+                    setDetailNotesText(e.target.value);
+                    if (detailNotesSaved) setDetailNotesSaved(false);
+                  }}
+                  placeholder="Add quote amount, scheduled appointment date, or follow-up notes..."
+                  className="w-full p-3 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0062ff]"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateLeadNotes(activeDetailLead.id, detailNotesText);
+                      setDetailNotesSaved(true);
+                      setTimeout(() => setDetailNotesSaved(false), 2500);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#0062ff] hover:bg-[#0052cc] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Notes</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm(`Delete inquiry from ${activeDetailLead.name}?`)) {
+                    void deleteLead(activeDetailLead.id);
+                    setSelectedLeadId(null);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Inquiry</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedLeadId(null)}
+                className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: Lead Photo Preview */}
       {previewPhotoLead && previewPhotoLead.photoDataUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative">
+        <div
+          onClick={() => setPreviewPhotoLead(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative"
+          >
             <button
               onClick={() => setPreviewPhotoLead(null)}
               className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
