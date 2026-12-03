@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { TestimonialsSection } from './components/TestimonialsSection';
@@ -10,49 +10,50 @@ import { AboutUs } from './components/AboutUs';
 import { FaqSection } from './components/FaqSection';
 import { LeadCaptureForm } from './components/LeadCaptureForm';
 import { ServiceArea } from './components/ServiceArea';
+import { PropertyManagementSection } from './components/PropertyManagementSection';
 import { Footer } from './components/Footer';
 import { MobileQuickBar } from './components/MobileQuickBar';
 import { FlyerModal } from './components/FlyerModal';
 import { AdminPortal } from './components/admin/AdminPortal';
 import { AdminProvider, useAdmin } from './context/AdminContext';
-import { RefinishingService } from './data/content';
+import { PagePath, PAGE_TITLES, normalizePagePath, navigateToPage } from './utils/routes';
 
 function WebsiteContent() {
   const { isAdminView } = useAdmin();
-  const [selectedServiceId, setSelectedServiceId] = useState<string>('bathtub-refinishing');
+  const [currentPath, setCurrentPath] = useState<PagePath>(() =>
+    normalizePagePath(window.location.pathname)
+  );
+  const [selectedServiceId] = useState<string>('bathtub-refinishing');
   const [estimateDetails, setEstimateDetails] = useState<string>('');
   const [isFlyerOpen, setIsFlyerOpen] = useState<boolean>(false);
 
-  const scrollToContact = () => {
-    const el = document.getElementById('contact');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  useEffect(() => {
+    const syncPath = () => {
+      setCurrentPath(normalizePagePath(window.location.pathname));
+    };
+    window.addEventListener('popstate', syncPath);
+    return () => window.removeEventListener('popstate', syncPath);
+  }, []);
+
+  useEffect(() => {
+    if (!isAdminView) {
+      document.title = PAGE_TITLES[currentPath] || PAGE_TITLES['/'];
     }
+  }, [currentPath, isAdminView]);
+
+  const goToPage = (path: PagePath) => {
+    navigateToPage(path);
   };
 
-  const scrollToGallery = () => {
-    const el = document.getElementById('gallery');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const scrollToPropertyManagement = () => {
-    const el = document.getElementById('property-management');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const handleSelectServiceEstimate = (service: RefinishingService) => {
-    setSelectedServiceId(service.id);
-    setEstimateDetails(`Requesting estimate for ${service.title}: `);
-    scrollToContact();
-  };
+  const goToContact = () => goToPage('/contact');
+  const goToGallery = () => goToPage('/gallery');
+  const goToPropertyManagement = () => goToPage('/property-managers');
 
   const handleProjectEstimate = (projectTitle: string) => {
-    setEstimateDetails(`Saw transformation in Before & After Gallery: "${projectTitle}". Requesting similar refinishing estimate: `);
-    scrollToContact();
+    setEstimateDetails(
+      `Saw transformation in Before & After Gallery: "${projectTitle}". Requesting similar refinishing estimate: `
+    );
+    goToContact();
   };
 
   // If in Admin Mode, render the dedicated Admin Portal
@@ -60,77 +61,93 @@ function WebsiteContent() {
     return <AdminPortal />;
   }
 
+  const renderCurrentPage = () => {
+    switch (currentPath) {
+      case '/services':
+      case '/pricing':
+        return (
+          <PricingSection
+            onOpenEstimate={goToContact}
+            onOpenFlyer={() => setIsFlyerOpen(true)}
+          />
+        );
+      case '/gallery':
+        return (
+          <BeforeAfterGallery
+            onRequestEstimateForProject={handleProjectEstimate}
+            onOpenFlyer={() => setIsFlyerOpen(true)}
+          />
+        );
+      case '/property-managers':
+        return <PropertyManagementSection />;
+      case '/why-us':
+        return (
+          <WhyChooseUs
+            onOpenFlyer={() => setIsFlyerOpen(true)}
+            onOpenEstimate={goToContact}
+          />
+        );
+      case '/how-it-works':
+        return <HowItWorks onOpenEstimate={goToContact} />;
+      case '/reviews':
+        return <TestimonialsSection />;
+      case '/about':
+        return <AboutUs />;
+      case '/faq':
+        return <FaqSection />;
+      case '/contact':
+        return (
+          <LeadCaptureForm
+            initialServiceId={selectedServiceId}
+            initialDetails={estimateDetails}
+          />
+        );
+      case '/service-area':
+        return <ServiceArea />;
+      case '/':
+      default:
+        return (
+          <>
+            <Hero
+              onOpenEstimate={goToContact}
+              onExploreGallery={goToGallery}
+              onOpenFlyer={() => setIsFlyerOpen(true)}
+            />
+            <WhyChooseUs
+              onOpenFlyer={() => setIsFlyerOpen(true)}
+              onOpenEstimate={goToContact}
+            />
+          </>
+        );
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#2B1D16] flex flex-col font-sans pb-16 sm:pb-0 relative selection:bg-[#E8D7BA] selection:text-[#2B1D16]">
-      
-      {/* 1. Sticky Header & Announcement Bar */}
-      <Navbar 
-        onOpenEstimate={scrollToContact} 
-        onOpenPropertyManagement={scrollToPropertyManagement} 
+      {/* Shared Header & Announcement Bar across all pages */}
+      <Navbar
+        currentPath={currentPath}
+        onNavigate={goToPage}
+        onOpenEstimate={goToContact}
+        onOpenPropertyManagement={goToPropertyManagement}
         onOpenFlyer={() => setIsFlyerOpen(true)}
       />
 
-      <main className="flex-1">
-        {/* 1. Hero: Austin Refinishing Value Proposition & Interactive Slider */}
-        <Hero 
-          onOpenEstimate={scrollToContact} 
-          onExploreGallery={scrollToGallery} 
-          onOpenFlyer={() => setIsFlyerOpen(true)}
-        />
-
-        {/* 2. The Pour-On Advantage: 4 Simple Punchy Cards & Commercial Callout */}
-        <WhyChooseUs 
-          onOpenFlyer={() => setIsFlyerOpen(true)} 
-          onOpenEstimate={scrollToContact}
-        />
-
-        {/* 3. Unified Services & Transparent Pricing */}
-        <PricingSection 
-          onOpenEstimate={scrollToContact}
-          onOpenFlyer={() => setIsFlyerOpen(true)}
-        />
-
-        {/* 4. Before & After Gallery: Interactive Sliders & Real Austin Projects */}
-        <BeforeAfterGallery 
-          onRequestEstimateForProject={handleProjectEstimate} 
-          onOpenFlyer={() => setIsFlyerOpen(true)}
-        />
-
-        {/* 5. Verified Austin Customer Reviews */}
-        <TestimonialsSection />
-
-        {/* 6. How It Works: 4-Step clear process */}
-        <HowItWorks onOpenEstimate={scrollToContact} />
-
-        {/* 7. About Us: Founders Akbar & Alex */}
-        <AboutUs />
-
-        {/* 8. Frequently Asked Questions */}
-        <FaqSection />
-
-        {/* 9. Contact Us & Free Estimate Request Form */}
-        <LeadCaptureForm 
-          initialServiceId={selectedServiceId} 
-          initialDetails={estimateDetails}
-        />
-
-        {/* 10. Service Areas: Austin Metro */}
-        <ServiceArea />
-      </main>
+      {/* Dedicated Page Content */}
+      <main className="flex-1">{renderCurrentPage()}</main>
 
       {/* Official Marketing Flyer High-Res Modal */}
       <FlyerModal
         isOpen={isFlyerOpen}
         onClose={() => setIsFlyerOpen(false)}
-        onOpenEstimate={scrollToContact}
+        onOpenEstimate={goToContact}
       />
 
-      {/* 11. Footer: Privacy policy modal, full contacts, quick links */}
-      <Footer />
+      {/* Shared Footer displayed on every page */}
+      <Footer onNavigate={goToPage} />
 
-      {/* 12. Mobile Sticky Quick Action Bar: Call Akbar (512) 905-5823 & Free Estimate */}
-      <MobileQuickBar onOpenEstimate={scrollToContact} />
-
+      {/* Mobile Sticky Quick Action Bar */}
+      <MobileQuickBar onOpenEstimate={goToContact} />
     </div>
   );
 }

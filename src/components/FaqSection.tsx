@@ -30,7 +30,7 @@ export const FaqSection: React.FC = () => {
     },
     {
       q: "How do I get an estimate from Crystal Refinishing?",
-      a: "Getting an estimate is completely free and convenient. Call or text Akbar directly at 512-905-5823 or Alex at 737-207-1024, or upload a photo of your surface through our website form. We will assess your surface and provide a transparent, upfront price."
+      a: "Getting an estimate is completely free and convenient. Call or text Akbar directly at 512-905-5823, or upload a photo of your surface through our website form. We will assess your surface and provide a transparent, upfront price."
     }
   ];
 
@@ -85,14 +85,14 @@ export const FaqSection: React.FC = () => {
         </div>
 
         {/* Additional Questions Card */}
-        {(businessSettings.primaryPhoneEnabled !== false || businessSettings.secondaryPhoneEnabled !== false) && (
+        {businessSettings.primaryPhoneEnabled !== false && (
           <div className="mt-10 p-6 rounded-3xl bg-[#FFFDF9] border border-[#EAE1D3] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div>
               <h4 className="font-bold text-[#2B1D16] text-sm sm:text-base">Have a question about your specific bathtub or shower?</h4>
               <p className="text-xs text-[#6B574A] mt-0.5">Call or text our team directly for fast advice and recommendations.</p>
             </div>
             <div className="flex items-center gap-2">
-              {businessSettings.primaryPhoneEnabled !== false && (businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone) && (
+              {(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone) && (
                 <a
                   href={`tel:${(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone).replace(/\D/g, '')}`}
                   className="px-4 py-2 rounded-xl bg-[#5C3D2E] hover:bg-[#462D21] text-[#FAF7F2] text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"

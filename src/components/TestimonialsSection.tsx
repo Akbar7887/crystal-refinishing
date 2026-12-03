@@ -10,7 +10,7 @@ export const TestimonialsSection: React.FC = () => {
       rating: 5,
       date: "2 weeks ago",
       headline: "Saved me over $4,200 on bathroom remodel",
-      comment: "Our cast iron tub had yellowed stains and chipped enamel. Two contractors quoted us $4,500+ to tear it out and replace it. Akbar and Alex arrived on time, completed the whole job in under 4 hours, and there was zero chemical smell! Next day my wife took a bath—looks like a luxury showroom.",
+      comment: "Our cast iron tub had yellowed stains and chipped enamel. Two contractors quoted us $4,500+ to tear it out and replace it. Akbar arrived on time, completed the whole job in under 4 hours, and there was zero chemical smell! Next day my wife took a bath—looks like a luxury showroom.",
       service: "Cast Iron Bathtub Refinishing"
     },
     {
@@ -30,7 +30,7 @@ export const TestimonialsSection: React.FC = () => {
       rating: 5,
       date: "3 weeks ago",
       headline: "Virtually no odor—safe with our toddler and dog",
-      comment: "We were worried about fumes because we have an 18-month-old toddler and a golden retriever. Alex explained their low-odor process and they were 100% truthful. The gloss is mirror-like and feels rock solid underfoot. Highly recommend Crystal Refinishing to anyone in Austin!",
+      comment: "We were worried about fumes because we have an 18-month-old toddler and a golden retriever. Akbar explained the low-odor process and they were 100% truthful. The gloss is mirror-like and feels rock solid underfoot. Highly recommend Crystal Refinishing to anyone in Austin!",
       service: "Bathtub & Tile Surround Refinishing"
     }
   ];

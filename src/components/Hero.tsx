@@ -2,6 +2,7 @@ import React from 'react';
 import { Phone, MessageSquare, ArrowRight, Sparkles, Check, Building, FileText, ShieldCheck } from 'lucide-react';
 import { BUSINESS_INFO, BRAND_ASSETS } from '../data/content';
 import { useAdmin } from '../context/AdminContext';
+import { navigateToPage } from '../utils/routes';
 
 interface HeroProps {
   onOpenEstimate: () => void;
@@ -13,12 +14,8 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
   const { businessSettings } = useAdmin();
   const primaryPhone = businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone;
   const primaryPhoneRaw = primaryPhone.replace(/\D/g, '');
-  const secondaryPhone = businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone;
-  const secondaryPhoneRaw = secondaryPhone.replace(/\D/g, '');
   const hasPrimary = businessSettings.primaryPhoneEnabled !== false && primaryPhone.trim().length > 0;
-  const hasSecondary = businessSettings.secondaryPhoneEnabled !== false && secondaryPhone.trim().length > 0;
   const primaryName = businessSettings.primaryContactName || BUSINESS_INFO.primaryContact.name;
-  const secondaryName = businessSettings.secondaryContactName || BUSINESS_INFO.secondaryContact.name;
 
   return (
     <section id="home" className="relative w-full bg-gradient-to-b from-[#FAF7F2] via-[#F7F2E9] to-[#FAF7F2] text-[#2B1D16] overflow-hidden border-b border-[#E6DDD0] min-h-[560px] lg:min-h-[640px] flex items-center">
@@ -45,7 +42,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
 
             {/* Exact Required Main Headline */}
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-[48px] font-extrabold tracking-tight text-[#2B1D16] leading-[1.14]">
-              Professional Bathtub & Bathroom Refinishing in{' '}
+              Professional Bathtub Refinishing in{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
                 Austin, TX
               </span>
@@ -53,54 +50,54 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
 
             {/* Exact Required Supporting Text */}
             <p className="text-base sm:text-lg text-[#5A4639] leading-relaxed max-w-2xl font-normal">
-              Restore the beauty of your bathtub, shower, sink, or countertop without the high cost of replacement.
+              Restore Your Bathtub to a Beautiful, Like-New Finish Without the Cost of Replacement.
             </p>
 
             {/* Primary & Secondary Action Buttons */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+            <div className="pt-2 flex flex-wrap items-center gap-3.5">
               
-              {/* Primary CTA Button: Walnut */}
+              {/* 1. Primary CTA Button: Walnut */}
               <button
                 type="button"
                 onClick={onOpenEstimate}
-                className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full bg-[#5C3D2E] hover:bg-[#462D21] text-[#FAF7F2] font-black text-sm sm:text-base tracking-wider uppercase shadow-lg shadow-[#5C3D2E]/20 hover:shadow-[#5C3D2E]/30 transition-all active:scale-98 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 sm:py-4 rounded-full bg-[#5C3D2E] hover:bg-[#462D21] text-[#FAF7F2] font-black text-sm tracking-wide uppercase shadow-lg shadow-[#5C3D2E]/20 hover:shadow-[#5C3D2E]/30 transition-all active:scale-98 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>GET A FREE ESTIMATE</span>
+                <span>Get Free Estimate</span>
                 <ArrowRight className="w-4 h-4 text-[#E6C994]" />
               </button>
 
-              {/* Secondary CTA Button: Cream */}
-              {(hasPrimary || hasSecondary) && (
+              {/* 2. Call Now CTA Button: Cream */}
+              {hasPrimary && (
                 <a
-                  href={`tel:${hasPrimary ? primaryPhoneRaw : secondaryPhoneRaw}`}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-full bg-[#F3ECE1] hover:bg-[#E9DEC9] text-[#2B1D16] font-bold text-sm sm:text-base border border-[#DFD2BE] transition-all active:scale-98 cursor-pointer shadow-2xs"
+                  href={`tel:${primaryPhoneRaw}`}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-4 rounded-full bg-[#F3ECE1] hover:bg-[#E9DEC9] text-[#2B1D16] font-bold text-sm border border-[#DFD2BE] transition-all active:scale-98 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
                 >
                   <Phone className="w-4 h-4 text-[#9A723A]" />
-                  <span>CALL OR TEXT US: {hasPrimary ? primaryPhone : secondaryPhone}</span>
+                  <span>Call Now</span>
                 </a>
               )}
 
+              {/* 3. View Before & After CTA Button: Warm White */}
+              <button
+                type="button"
+                onClick={onExploreGallery}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-4 rounded-full bg-[#FFFDF9] hover:bg-[#F3ECE1] text-[#2B1D16] font-bold text-sm border border-[#DFD2BE] transition-all active:scale-98 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+              >
+                <span>View Before & After</span>
+                <ArrowRight className="w-4 h-4 text-[#9A723A]" />
+              </button>
+
             </div>
 
-            {/* Direct Lines Note for Akbar and Alex */}
-            {(hasPrimary || hasSecondary) && (
+            {/* Direct Line Note */}
+            {hasPrimary && (
               <div className="flex flex-wrap items-center gap-3 text-xs text-[#6B574A] pt-1">
-                <span className="font-medium text-[#8C7768]">Direct lines:</span>
-                {hasPrimary && (
-                  <a href={`tel:${primaryPhoneRaw}`} className="text-[#8A652E] hover:underline font-mono font-bold">
-                    {primaryName}: {primaryPhone}
-                  </a>
-                )}
-                {hasPrimary && hasSecondary && (
-                  <span aria-hidden="true" className="text-[#C8B9A6]">·</span>
-                )}
-                {hasSecondary && (
-                  <a href={`tel:${secondaryPhoneRaw}`} className="text-[#8A652E] hover:underline font-mono font-bold">
-                    {secondaryName}: {secondaryPhone}
-                  </a>
-                )}
+                <span className="font-medium text-[#8C7768]">Direct line:</span>
+                <a href={`tel:${primaryPhoneRaw}`} className="text-[#8A652E] hover:underline font-mono font-bold">
+                  {primaryName}: {primaryPhone}
+                </a>
                 <span aria-hidden="true" className="text-[#C8B9A6]">·</span>
-                <a href={`sms:${hasPrimary ? primaryPhoneRaw : secondaryPhoneRaw}`} className="text-[#5A4639] hover:text-[#8A652E] flex items-center gap-1.5 font-medium">
+                <a href={`sms:${primaryPhoneRaw}`} className="text-[#5A4639] hover:text-[#8A652E] flex items-center gap-1.5 font-medium">
                   <MessageSquare className="w-3.5 h-3.5 text-[#9A723A]" />
                   <span>Text photos for rapid estimate</span>
                 </a>
@@ -230,7 +227,14 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
                   <span className="text-[#6B574A] text-[11px]">Turnover refinishing & multi-unit pricing</span>
                 </div>
               </div>
-              <a href="#property-management" className="text-[#8A652E] font-bold hover:underline shrink-0 pl-2">
+              <a
+                href="/property-managers"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToPage('/property-managers');
+                }}
+                className="text-[#8A652E] font-bold hover:underline shrink-0 pl-2"
+              >
                 Explore →
               </a>
             </div>

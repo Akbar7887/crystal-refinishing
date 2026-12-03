@@ -34,10 +34,7 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
 
   const primaryPhone = businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone;
   const primaryPhoneRaw = primaryPhone.replace(/\D/g, '');
-  const secondaryPhone = businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone;
-  const secondaryPhoneRaw = secondaryPhone.replace(/\D/g, '');
   const hasPrimary = businessSettings.primaryPhoneEnabled !== false && primaryPhone.trim().length > 0;
-  const hasSecondary = businessSettings.secondaryPhoneEnabled !== false && secondaryPhone.trim().length > 0;
 
   // Form Fields
   const [fullName, setFullName] = useState('');
@@ -125,11 +122,11 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
     if (!phone.trim() || cleanDigits.length < 10) {
       errs.phone = 'Please enter a valid 10-digit phone number';
     }
-    if (!email.trim() || !email.includes('@')) {
-      errs.email = 'Please enter a valid email address';
+    if (!serviceNeeded.trim()) {
+      errs.serviceNeeded = 'Please select a service';
     }
-    if (!message.trim()) {
-      errs.message = 'Please provide brief details about your surface';
+    if (email.trim() && !email.includes('@')) {
+      errs.email = 'Please enter a valid email address';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -147,17 +144,20 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
 
     submitTimerRef.current = window.setTimeout(() => {
       try {
+        const cleanEmail = email.trim();
+        const cleanMessage = message.trim() || `Requested quote for ${serviceNeeded}`;
+
         // Save lead into Admin storage
         addLead({
           type: 'residential',
           name: fullName,
           phone,
-          email,
+          email: cleanEmail || 'Not provided',
           serviceId: serviceNeeded.toLowerCase().replace(/\s+/g, '-'),
           serviceName: serviceNeeded,
-          details: message + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : ''),
+          details: cleanMessage + (selectedPhoto ? ` [Attached photo: ${selectedPhoto.name}]` : ''),
           status: 'New',
-          notes: `Submitted via Contact / Free Estimate form. Phone: ${phone}. Email: ${email}.`
+          notes: `Submitted via Contact / Free Estimate form. Phone: ${phone}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`
         });
 
         setIsSubmitting(false);
@@ -264,23 +264,6 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                   </div>
                 )}
 
-                {/* Secondary Contact */}
-                {hasSecondary && (
-                  <div className="p-4 rounded-2xl bg-[#F5EFE6] border border-[#EAE1D3] hover:border-[#C49E62] transition-colors flex items-center justify-between gap-3">
-                    <div>
-                      <span className="text-xs text-[#6B574A] block font-medium">Secondary Contact</span>
-                      <strong className="text-base font-bold text-[#2B1D16]">{businessSettings.secondaryContactName || 'Alex'}</strong>
-                    </div>
-                    <a
-                      href={`tel:${secondaryPhoneRaw}`}
-                      className="px-4 py-2.5 rounded-full bg-[#F3ECE1] hover:bg-[#E7DAC6] text-[#2B1D16] border border-[#DFD2BE] text-sm font-bold flex items-center gap-2 transition-colors shadow-2xs shrink-0"
-                    >
-                      <Phone className="w-4 h-4 text-[#8A652E]" />
-                      <span>{secondaryPhone}</span>
-                    </a>
-                  </div>
-                )}
-
                 {/* Email */}
                 <div className="p-4 rounded-2xl bg-[#F5EFE6] border border-[#EAE1D3] hover:border-[#C49E62] transition-colors flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -353,35 +336,24 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                         Estimate Request Received!
                       </h3>
                       <p className="text-sm sm:text-base text-[#5A4639] mt-3 max-w-lg mx-auto leading-relaxed">
-                        Thank you, <strong className="text-[#2B1D16]">{fullName}</strong>. We have received your request for <span className="text-[#8A652E] font-bold">{serviceNeeded}</span> and will reach out shortly at <span className="font-mono font-bold text-[#2B1D16]">{phone}</span> or <span className="font-semibold text-[#2B1D16]">{email}</span>.
+                        Thank you, <strong className="text-[#2B1D16]">{fullName}</strong>. We have received your request for <span className="text-[#8A652E] font-bold">{serviceNeeded}</span> and will reach out shortly at <span className="font-mono font-bold text-[#2B1D16]">{phone}</span>{email.trim() ? <> or <span className="font-semibold text-[#2B1D16]">{email.trim()}</span></> : null}.
                       </p>
                     </div>
 
-                    {/* Immediate Action Buttons */}
-                    {(hasPrimary || hasSecondary) && (
+                    {/* Immediate Action Button */}
+                    {hasPrimary && (
                       <div className="bg-[#F5EFE6] rounded-2xl p-5 border border-[#EAE1D3] max-w-md mx-auto space-y-3">
                         <p className="text-sm text-[#5A4639] font-medium">
                           Need immediate assistance? Call or text us directly:
                         </p>
                         <div className="flex flex-col sm:flex-row gap-3">
-                          {hasPrimary && (
-                            <a
-                              href={`tel:${primaryPhoneRaw}`}
-                              className="flex-1 py-3 px-4 bg-[#5C3D2E] hover:bg-[#462D21] text-[#FAF7F2] font-bold text-sm rounded-xl text-center shadow-xs transition-colors flex items-center justify-center gap-2"
-                            >
-                              <Phone className="w-4 h-4 text-[#E6C994]" />
-                              <span>{businessSettings.primaryContactName || 'Akbar'}: {primaryPhone}</span>
-                            </a>
-                          )}
-                          {hasSecondary && (
-                            <a
-                              href={`tel:${secondaryPhoneRaw}`}
-                              className="flex-1 py-3 px-4 bg-[#F3ECE1] hover:bg-[#E7DAC6] text-[#2B1D16] border border-[#DFD2BE] font-bold text-sm rounded-xl text-center transition-colors flex items-center justify-center gap-2"
-                            >
-                              <Phone className="w-4 h-4 text-[#8A652E]" />
-                              <span>{businessSettings.secondaryContactName || 'Alex'}: {secondaryPhone}</span>
-                            </a>
-                          )}
+                          <a
+                            href={`tel:${primaryPhoneRaw}`}
+                            className="flex-1 py-3 px-4 bg-[#5C3D2E] hover:bg-[#462D21] text-[#FAF7F2] font-bold text-sm rounded-xl text-center shadow-xs transition-colors flex items-center justify-center gap-2"
+                          >
+                            <Phone className="w-4 h-4 text-[#E6C994]" />
+                            <span>{businessSettings.primaryContactName || 'Akbar'}: {primaryPhone}</span>
+                          </a>
                         </div>
                       </div>
                     )}
@@ -398,7 +370,7 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                   </div>
                 ) : (
                   /* Main Estimate Form */
-                  <form onSubmit={handleSubmit} className="space-y-6">
+                  <form noValidate onSubmit={handleSubmit} className="space-y-6">
                     
                     <div className="border-b border-[#EAE1D3] pb-5">
                       <h3 className="text-2xl sm:text-[28px] font-extrabold text-[#2B1D16] tracking-tight leading-snug">
@@ -465,11 +437,11 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                       </div>
                     </div>
 
-                    {/* Row 2: Email Address & Service Needed */}
+                    {/* Row 2: Email Address (Optional) & Service Needed */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div>
                         <label className="block text-sm font-bold text-[#2B1D16] mb-2">
-                          Email Address <span className="text-rose-600">*</span>
+                          Email Address <span className="text-[#6B574A] font-normal text-xs">(optional)</span>
                         </label>
                         <div className="relative">
                           <Mail className="w-4 h-4 text-[#8A7668] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -519,37 +491,25 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                       </div>
                     </div>
 
-                    {/* Message Field */}
+                    {/* Message Field (Optional) */}
                     <div>
                       <label className="block text-sm font-bold text-[#2B1D16] mb-2">
-                        Message / Surface Details <span className="text-rose-600">*</span>
+                        Message / Surface Details <span className="text-[#6B574A] font-normal text-xs">(optional)</span>
                       </label>
                       <textarea
                         rows={4}
                         value={message}
-                        onChange={(e) => {
-                          setMessage(e.target.value);
-                          if (errors.message) setErrors(prev => ({ ...prev, message: '' }));
-                        }}
+                        onChange={(e) => setMessage(e.target.value)}
                         placeholder="Describe your surface (e.g. porcelain tub with chips near drain, yellowed shower base, sink, or tile surround)"
-                        className={`w-full px-4 py-3 sm:py-3.5 rounded-xl bg-[#FAF7F2] focus:bg-[#FFFDF9] border ${
-                          errors.message
-                            ? 'border-rose-500 ring-2 ring-rose-500/20'
-                            : 'border-[#EAE1D3] hover:border-[#D4B98E] focus:border-[#9A723A] focus:ring-4 focus:ring-[#C49E62]/15'
-                        } text-[15px] sm:text-base text-[#2B1D16] placeholder:text-[#9A8577] leading-relaxed transition-all focus:outline-none resize-y`}
+                        className="w-full px-4 py-3 sm:py-3.5 rounded-xl bg-[#FAF7F2] focus:bg-[#FFFDF9] border border-[#EAE1D3] hover:border-[#D4B98E] focus:border-[#9A723A] focus:ring-4 focus:ring-[#C49E62]/15 text-[15px] sm:text-base text-[#2B1D16] placeholder:text-[#9A8577] leading-relaxed transition-all focus:outline-none resize-y"
                       />
-                      {errors.message && (
-                        <p className="text-xs font-medium text-rose-600 mt-1.5 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.message}
-                        </p>
-                      )}
                     </div>
 
                     {/* Optional Photo Upload */}
                     <div>
                       <label className="block text-sm font-bold text-[#2B1D16] mb-2">
-                        Optional Photo Upload
-                        <span className="text-[#6B574A] font-normal ml-1.5 text-xs sm:text-sm">(helps us provide an exact quote)</span>
+                        Photo Upload
+                        <span className="text-[#6B574A] font-normal ml-1.5 text-xs sm:text-sm">(optional — helps us provide an exact quote)</span>
                       </label>
 
                       {photoPreview ? (

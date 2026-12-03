@@ -109,13 +109,7 @@ export const ServiceArea: React.FC = () => {
                           <>
                             {businessSettings.primaryContactName || 'Akbar'} at <a href={`tel:${(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone).replace(/\D/g, '')}`} className="underline font-bold text-[#8A652E]">{businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone}</a>
                           </>
-                        ) : null}
-                        {businessSettings.primaryPhoneEnabled !== false && businessSettings.secondaryPhoneEnabled !== false ? ' or ' : ''}
-                        {businessSettings.secondaryPhoneEnabled !== false && (businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone) ? (
-                          <>
-                            {businessSettings.secondaryContactName || 'Alex'} at <a href={`tel:${(businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone).replace(/\D/g, '')}`} className="underline font-bold text-[#8A652E]">{businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone}</a>
-                          </>
-                        ) : null} to check schedule availability for your location.
+                        ) : 'us'} to check schedule availability for your location.
                       </span>
                     </div>
                   </div>

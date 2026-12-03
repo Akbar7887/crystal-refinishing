@@ -1,0 +1,51 @@
+[
+  {
+    "id": "lead-pm-1",
+    "type": "property-management",
+    "name": "Marcus Vance",
+    "companyName": "Apex Capital Property Management",
+    "phone": "512-441-2980",
+    "email": "m.vance@apexcapitaltx.com",
+    "propertyAddress": "2400 S Congress Ave, Austin, TX 78704",
+    "zipCode": "78704",
+    "serviceId": "bathtub-refinishing",
+    "serviceName": "Bathtub Refinishing",
+    "numberOfUnits": "6 Units (Tenant Turnover)",
+    "preferredDate": "Next Tuesday",
+    "details": "Need 6 cast-iron bathtubs refinished during unit turns before November leases start. Looking for affordable alternative to replacing tubs.",
+    "estimatedPrice": "$1,800 total estimate",
+    "status": "New",
+    "notes": "Urgent turnaround requested. Prefers morning site walk.",
+    "createdAt": "2026-12-03T00:27:50.566Z"
+  },
+  {
+    "id": "lead-res-1",
+    "type": "residential",
+    "name": "Emily Thornton",
+    "phone": "512-820-9143",
+    "email": "emily.thornton.atx@gmail.com",
+    "zipCode": "78759",
+    "serviceId": "bathtub-refinishing",
+    "serviceName": "Bathtub & Tile Surround Refinishing",
+    "details": "Have a discolored yellowed porcelain tub with chipped enamel near the drain. Looking for a fresh glossy white look.",
+    "estimatedPrice": "$350",
+    "status": "Quote Sent",
+    "notes": "Sent quote via text. Customer sent photos.",
+    "createdAt": "2026-12-02T07:27:50.567Z"
+  },
+  {
+    "id": "lead-res-2",
+    "type": "residential",
+    "name": "Carlos Mendez",
+    "phone": "737-550-1842",
+    "email": "cmendez88@outlook.com",
+    "zipCode": "78745",
+    "serviceId": "countertop-refinishing",
+    "serviceName": "Countertop Refinishing",
+    "details": "Cultured marble double-sink vanity countertop with stains and scratches in master bath. Want modern stone fleck finish.",
+    "estimatedPrice": "$280",
+    "status": "Scheduled",
+    "notes": "Confirmed for Friday 9:00 AM. Assigned to Akbar.",
+    "createdAt": "2026-12-01T03:27:50.567Z"
+  }
+]

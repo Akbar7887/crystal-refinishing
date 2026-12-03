@@ -207,7 +207,7 @@ export const PropertyManagementSection: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-[#0c2340]">Direct communication</h4>
-                    <p className="text-xs text-slate-600 mt-0.5">Speak directly with Akbar and Alex for bids, timelines, and job scheduling.</p>
+                    <p className="text-xs text-slate-600 mt-0.5">Speak directly with Akbar for bids, timelines, and job scheduling.</p>
                   </div>
                 </div>
 
@@ -223,28 +223,17 @@ export const PropertyManagementSection: React.FC = () => {
               </div>
 
               {/* Direct PM Hotline */}
-              {(businessSettings.primaryPhoneEnabled !== false || businessSettings.secondaryPhoneEnabled !== false) && (
+              {businessSettings.primaryPhoneEnabled !== false && (businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone) && (
                 <div className="pt-4 border-t border-slate-200 flex flex-col gap-2 text-xs">
                   <span className="text-slate-500 font-medium">Direct Property Management Line:</span>
                   <div className="flex flex-wrap gap-4">
-                    {businessSettings.primaryPhoneEnabled !== false && (businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone) && (
-                      <a
-                        href={`tel:${(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone).replace(/\D/g, '')}`}
-                        className="text-[#0284c7] font-bold hover:underline flex items-center gap-1 font-mono"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>{businessSettings.primaryContactName || 'Akbar'}: {businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone}</span>
-                      </a>
-                    )}
-                    {businessSettings.secondaryPhoneEnabled !== false && (businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone) && (
-                      <a
-                        href={`tel:${(businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone).replace(/\D/g, '')}`}
-                        className="text-[#0284c7] font-bold hover:underline flex items-center gap-1 font-mono"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>{businessSettings.secondaryContactName || 'Alex'}: {businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone}</span>
-                      </a>
-                    )}
+                    <a
+                      href={`tel:${(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone).replace(/\D/g, '')}`}
+                      className="text-[#0284c7] font-bold hover:underline flex items-center gap-1 font-mono"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{businessSettings.primaryContactName || 'Akbar'}: {businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone}</span>
+                    </a>
                   </div>
                 </div>
               )}
@@ -262,7 +251,7 @@ export const PropertyManagementSection: React.FC = () => {
                   Property Management Estimate Request
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  Submit your property information below. Akbar or Alex will get back to you promptly with pricing and scheduling options.
+                  Submit your property information below. Akbar will get back to you promptly with pricing and scheduling options.
                 </p>
               </div>
 
@@ -275,7 +264,7 @@ export const PropertyManagementSection: React.FC = () => {
                     Estimate Request Submitted!
                   </h4>
                   <p className="text-sm text-slate-600 max-w-md mx-auto">
-                    Thank you, <strong className="text-slate-900">{name}</strong> at <strong className="text-slate-900">{companyName}</strong>. Akbar and Alex have received your property management request for <span className="font-semibold text-[#0284c7]">{propertyAddress}</span> and will review the details right away.
+                    Thank you, <strong className="text-slate-900">{name}</strong> at <strong className="text-slate-900">{companyName}</strong>. Akbar has received your property management request for <span className="font-semibold text-[#0284c7]">{propertyAddress}</span> and will review the details right away.
                   </p>
                   <div className="pt-4">
                     <button

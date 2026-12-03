@@ -16,8 +16,11 @@ export const BeforeAfterGallery: React.FC<BeforeAfterGalleryProps> = ({
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [selectedProject, setSelectedProject] = useState<BeforeAfterProject | null>(null);
   const [sliderPositions, setSliderPositions] = useState<Record<string, number>>({
-    'ba-bathtub-1': 50,
-    'ba-shower-1': 50,
+    'ba-real-yellowed-tub': 50,
+    'ba-real-scratched-tub': 50,
+    'ba-real-stained-tub': 50,
+    'ba-real-shower-pan': 50,
+    'ba-real-finished-bathtub': 50,
     'ba-sink-1': 50,
     'ba-counter-1': 50
   });

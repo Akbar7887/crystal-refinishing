@@ -2,10 +2,24 @@ import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Sparkles, Clock, X } from 'lucide-react';
 import { useAdmin } from '../context/AdminContext';
 import { BUSINESS_INFO, REFINISHING_SERVICES, BRAND_ASSETS } from '../data/content';
+import { PagePath, navigateToPage } from '../utils/routes';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onNavigate?: (path: PagePath) => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const { businessSettings } = useAdmin();
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+
+  const handleLink = (e: React.MouseEvent, path: PagePath) => {
+    e.preventDefault();
+    if (onNavigate) {
+      onNavigate(path);
+    } else {
+      navigateToPage(path);
+    }
+  };
 
   return (
     <>
@@ -53,7 +67,8 @@ export const Footer: React.FC = () => {
                 {REFINISHING_SERVICES.map((service) => (
                   <li key={service.id}>
                     <a
-                      href="#services"
+                      href="/services"
+                      onClick={(e) => handleLink(e, '/services')}
                       className="text-[#CBBBA8] hover:text-[#E6C994] transition-colors flex items-center gap-2"
                     >
                       <span className="w-1.5 h-1.5 rounded-full bg-[#C49E62]/70" />
@@ -63,7 +78,8 @@ export const Footer: React.FC = () => {
                 ))}
                 <li>
                   <a
-                    href="#property-management"
+                    href="/property-managers"
+                    onClick={(e) => handleLink(e, '/property-managers')}
                     className="text-[#CBBBA8] hover:text-[#E6C994] transition-colors flex items-center gap-2"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[#C49E62]/70" />
@@ -92,23 +108,6 @@ export const Footer: React.FC = () => {
                       <div>
                         <span className="text-[#BBA798] block text-[10px]">Primary Contact ({businessSettings.primaryContactName || 'Akbar'})</span>
                         <span className="font-mono font-bold text-[#FAF7F2]">{businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone}</span>
-                      </div>
-                    </a>
-                  </li>
-                )}
-
-                {businessSettings.secondaryPhoneEnabled !== false && (businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone) && (
-                  <li>
-                    <a
-                      href={`tel:${(businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone).replace(/\D/g, '')}`}
-                      className="flex items-center gap-2.5 text-[#DFD2BE] hover:text-[#FAF7F2] transition-colors"
-                    >
-                      <div className="w-6 h-6 rounded-md bg-white/8 flex items-center justify-center shrink-0">
-                        <Phone className="w-3.5 h-3.5 text-[#E6C994]" />
-                      </div>
-                      <div>
-                        <span className="text-[#BBA798] block text-[10px]">Secondary Contact ({businessSettings.secondaryContactName || 'Alex'})</span>
-                        <span className="font-mono font-bold text-[#FAF7F2]">{businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone}</span>
                       </div>
                     </a>
                   </li>
@@ -147,14 +146,24 @@ export const Footer: React.FC = () => {
                 Central Austin, The Domain, South Congress, Mueller, Round Rock, Cedar Park, Pflugerville, Georgetown, Westlake Hills, Leander, Buda, and Kyle.
               </p>
               
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col gap-2">
                 <a
-                  href="#service-area"
+                  href="/service-area"
+                  onClick={(e) => handleLink(e, '/service-area')}
                   className="inline-flex items-center gap-1.5 text-xs text-[#E6C994] hover:text-[#FAF7F2] font-semibold transition-colors"
                 >
                   <MapPin className="w-3.5 h-3.5" />
                   <span>Check Instant ZIP Availability →</span>
                 </a>
+                <div className="pt-2 border-t border-[#422D22] flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-[#CBBBA8]">
+                  <a href="/pricing" onClick={(e) => handleLink(e, '/pricing')} className="hover:text-[#E6C994]">Pricing</a>
+                  <a href="/gallery" onClick={(e) => handleLink(e, '/gallery')} className="hover:text-[#E6C994]">Gallery</a>
+                  <a href="/reviews" onClick={(e) => handleLink(e, '/reviews')} className="hover:text-[#E6C994]">Reviews</a>
+                  <a href="/how-it-works" onClick={(e) => handleLink(e, '/how-it-works')} className="hover:text-[#E6C994]">Process</a>
+                  <a href="/about" onClick={(e) => handleLink(e, '/about')} className="hover:text-[#E6C994]">About</a>
+                  <a href="/faq" onClick={(e) => handleLink(e, '/faq')} className="hover:text-[#E6C994]">FAQ</a>
+                  <a href="/contact" onClick={(e) => handleLink(e, '/contact')} className="hover:text-[#E6C994]">Contact</a>
+                </div>
               </div>
             </div>
 
@@ -222,8 +231,8 @@ export const Footer: React.FC = () => {
               <h4 className="font-bold text-[#2B1D16] pt-2">4. Contact Information</h4>
               <p>
                 If you have questions about our privacy practices, you may reach us directly at:<br />
-                <strong>Email:</strong> 888starsllc@gmail.com<br />
-                <strong>Phone:</strong> 512-905-5823 (Akbar) | 737-207-1024 (Alex)<br />
+                <strong>Email:</strong> info@crystalrefinishing.com<br />
+                <strong>Phone:</strong> 512-905-5823 (Akbar)<br />
                 Austin, Texas, USA
               </p>
             </div>

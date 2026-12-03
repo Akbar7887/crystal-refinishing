@@ -12,10 +12,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
   const { pricingPlans, businessSettings } = useAdmin();
   const primaryPhone = businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone;
   const primaryPhoneRaw = primaryPhone.replace(/\D/g, '');
-  const secondaryPhone = businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone;
-  const secondaryPhoneRaw = secondaryPhone.replace(/\D/g, '');
   const hasPrimary = businessSettings.primaryPhoneEnabled !== false && primaryPhone.trim().length > 0;
-  const hasSecondary = businessSettings.secondaryPhoneEnabled !== false && secondaryPhone.trim().length > 0;
 
   return (
     <section id="pricing" className="py-16 sm:py-24 bg-[#FAF7F2] border-b border-[#E6DDD0] scroll-mt-20 relative">
@@ -325,15 +322,6 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
               >
                 <MessageSquare className="w-4 h-4 text-[#2B1D16]" />
                 <span>Text {businessSettings.primaryContactName || 'Akbar'}: {primaryPhone}</span>
-              </a>
-            )}
-            {hasSecondary && (
-              <a
-                href={`tel:${secondaryPhoneRaw}`}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#F3ECE1]/12 hover:bg-[#F3ECE1]/22 text-[#FAF7F2] font-bold text-xs sm:text-sm border border-[#E6C994]/25 transition-all active:scale-98 cursor-pointer"
-              >
-                <Phone className="w-4 h-4 text-[#E6C994]" />
-                <span>Call {businessSettings.secondaryContactName || 'Alex'}: {secondaryPhone}</span>
               </a>
             )}
           </div>

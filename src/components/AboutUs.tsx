@@ -7,12 +7,8 @@ export const AboutUs: React.FC = () => {
   const { businessSettings } = useAdmin();
   const primaryPhone = businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone;
   const primaryPhoneRaw = primaryPhone.replace(/\D/g, '');
-  const secondaryPhone = businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone;
-  const secondaryPhoneRaw = secondaryPhone.replace(/\D/g, '');
   const hasPrimary = businessSettings.primaryPhoneEnabled !== false && primaryPhone.trim().length > 0;
-  const hasSecondary = businessSettings.secondaryPhoneEnabled !== false && secondaryPhone.trim().length > 0;
   const primaryName = businessSettings.primaryContactName || BUSINESS_INFO.primaryContact.name;
-  const secondaryName = businessSettings.secondaryContactName || BUSINESS_INFO.secondaryContact.name;
 
   return (
     <section id="about" className="py-16 sm:py-24 bg-[#FAF7F2] border-b border-[#E6DDD0]">
@@ -46,40 +42,22 @@ export const AboutUs: React.FC = () => {
                 </p>
               </div>
 
-              {/* Founders Contact Cards */}
-              {(hasPrimary || hasSecondary) && (
+              {/* Founder Contact Card */}
+              {hasPrimary && (
                 <div className="w-full max-w-sm space-y-2.5 pt-2 text-left">
-                  {hasPrimary && (
-                    <div className="p-3.5 rounded-2xl bg-[#FFFDF9] border border-[#EAE1D3] shadow-xs flex items-center justify-between">
-                      <div>
-                        <span className="text-xs text-[#6B574A] block font-medium">Primary Contact:</span>
-                        <strong className="text-sm font-bold text-[#2B1D16]">{primaryName}</strong>
-                      </div>
-                      <a
-                        href={`tel:${primaryPhoneRaw}`}
-                        className="px-3.5 py-1.5 rounded-full bg-[#F3ECE1] hover:bg-[#E7DAC6] text-[#2B1D16] border border-[#DFD2BE] text-xs font-mono font-bold transition-colors flex items-center gap-1.5"
-                      >
-                        <Phone className="w-3 h-3 text-[#8A652E]" />
-                        <span>{primaryPhone}</span>
-                      </a>
+                  <div className="p-3.5 rounded-2xl bg-[#FFFDF9] border border-[#EAE1D3] shadow-xs flex items-center justify-between">
+                    <div>
+                      <span className="text-xs text-[#6B574A] block font-medium">Primary Contact:</span>
+                      <strong className="text-sm font-bold text-[#2B1D16]">{primaryName}</strong>
                     </div>
-                  )}
-
-                  {hasSecondary && (
-                    <div className="p-3.5 rounded-2xl bg-[#FFFDF9] border border-[#EAE1D3] shadow-xs flex items-center justify-between">
-                      <div>
-                        <span className="text-xs text-[#6B574A] block font-medium">Secondary Contact:</span>
-                        <strong className="text-sm font-bold text-[#2B1D16]">{secondaryName}</strong>
-                      </div>
-                      <a
-                        href={`tel:${secondaryPhoneRaw}`}
-                        className="px-3.5 py-1.5 rounded-full bg-[#F3ECE1] hover:bg-[#E7DAC6] text-[#2B1D16] border border-[#DFD2BE] text-xs font-mono font-bold transition-colors flex items-center gap-1.5"
-                      >
-                        <Phone className="w-3 h-3 text-[#8A652E]" />
-                        <span>{secondaryPhone}</span>
-                      </a>
-                    </div>
-                  )}
+                    <a
+                      href={`tel:${primaryPhoneRaw}`}
+                      className="px-3.5 py-1.5 rounded-full bg-[#F3ECE1] hover:bg-[#E7DAC6] text-[#2B1D16] border border-[#DFD2BE] text-xs font-mono font-bold transition-colors flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3 h-3 text-[#8A652E]" />
+                      <span>{primaryPhone}</span>
+                    </a>
+                  </div>
                 </div>
               )}
 

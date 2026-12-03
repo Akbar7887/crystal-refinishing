@@ -148,6 +148,7 @@ interface AdminContextType {
   updateLeadStatus: (id: string, status: AdminLead['status']) => void;
   updateLeadNotes: (id: string, notes: string) => void;
   deleteLead: (id: string) => void;
+  refreshLeads: () => Promise<void>;
   
   // Reset
   resetToDefaults: () => void;
@@ -191,9 +192,29 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Business settings
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(() => {
+    const defaultAnnouncement = "💧 Free Estimates for Austin Bathtub Refinishing! Call or Text Akbar: 512-905-5823";
     const saved = localStorage.getItem('crystal_business_settings');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+      try {
+        const parsed = JSON.parse(saved);
+        const cleanedAnnouncement =
+          typeof parsed.announcementText === 'string' &&
+          (parsed.announcementText.includes('Alex') || parsed.announcementText.includes('737-207'))
+            ? defaultAnnouncement
+            : (parsed.announcementText || defaultAnnouncement);
+        const cleanedEmail =
+          !parsed.email || parsed.email === '888starsllc@gmail.com'
+            ? BUSINESS_INFO.email
+            : parsed.email;
+        return {
+          ...parsed,
+          email: cleanedEmail,
+          secondaryContactName: '',
+          secondaryPhone: '',
+          secondaryPhoneEnabled: false,
+          announcementText: cleanedAnnouncement,
+        };
+      } catch (e) { /* ignore */ }
     }
     return {
       name: BUSINESS_INFO.name,
@@ -203,15 +224,15 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       primaryContactName: BUSINESS_INFO.primaryContact.name,
       primaryPhone: BUSINESS_INFO.primaryContact.phone,
       primaryPhoneEnabled: true,
-      secondaryContactName: BUSINESS_INFO.secondaryContact.name,
-      secondaryPhone: BUSINESS_INFO.secondaryContact.phone,
-      secondaryPhoneEnabled: true,
+      secondaryContactName: '',
+      secondaryPhone: '',
+      secondaryPhoneEnabled: false,
       email: BUSINESS_INFO.email,
       location: BUSINESS_INFO.location,
       servingArea: BUSINESS_INFO.servingArea,
       hours: BUSINESS_INFO.hours,
       announcementEnabled: false,
-      announcementText: "💧 Free Estimates for Austin Bathtub & Bathroom Surface Refinishing! Call Akbar: 512-905-5823 or Alex: 737-207-1024",
+      announcementText: defaultAnnouncement,
       owner: BUSINESS_INFO.primaryContact.name,
       phone: BUSINESS_INFO.primaryContact.phone,
       phoneRaw: BUSINESS_INFO.primaryContact.phoneRaw
@@ -247,10 +268,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   });
 
-  // Gallery State
+  // Gallery State (with versioned merge so new real-work photos appear cleanly while preserving custom admin uploads)
   const [galleryItems, setGalleryItems] = useState<AdminGalleryItem[]>(() => {
+    const galleryVersion = 'v2_15_real_work_photos';
+    const savedVersion = localStorage.getItem('crystal_gallery_version');
     const saved = localStorage.getItem('crystal_gallery');
-    if (saved) {
+
+    if (savedVersion === galleryVersion && saved) {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -258,17 +282,80 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       } catch (e) { /* ignore */ }
     }
-    return BEFORE_AFTER_GALLERY;
+
+    let customUploads: AdminGalleryItem[] = [];
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const defaultIds = new Set(BEFORE_AFTER_GALLERY.map(item => item.id));
+          const deprecatedIds = new Set(['ba-bathtub-1', 'ba-shower-1']);
+          customUploads = parsed.filter(
+            (item: AdminGalleryItem) => item && item.id && !defaultIds.has(item.id) && !deprecatedIds.has(item.id)
+          );
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    const merged = [...customUploads, ...BEFORE_AFTER_GALLERY];
+    try {
+      localStorage.setItem('crystal_gallery_version', galleryVersion);
+      localStorage.setItem('crystal_gallery', JSON.stringify(merged));
+    } catch { /* ignore storage quota */ }
+    return merged;
   });
 
   // Leads
   const [leads, setLeads] = useState<AdminLead[]>(() => {
     const saved = localStorage.getItem('crystal_leads');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) { /* ignore */ }
     }
     return INITIAL_LEADS;
   });
+
+  const persistLeadsLocally = (nextLeads: AdminLead[]) => {
+    try {
+      localStorage.setItem('crystal_leads', JSON.stringify(nextLeads));
+    } catch {
+      // Ignore quota errors if localStorage is full
+    }
+  };
+
+  const mergeLeads = (serverLeads: AdminLead[], localLeads: AdminLead[]): AdminLead[] => {
+    const map = new Map<string, AdminLead>();
+    for (const item of serverLeads) {
+      if (item && item.id) map.set(item.id, item);
+    }
+    for (const item of localLeads) {
+      if (item && item.id && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  };
+
+  const refreshLeads = async () => {
+    try {
+      const response = await fetch('/api/leads');
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data.leads)) {
+        setLeads(prev => {
+          const merged = mergeLeads(data.leads, prev);
+          persistLeadsLocally(merged);
+          return merged;
+        });
+      }
+    } catch {
+      // Offline / static host fallback uses localStorage
+    }
+  };
 
   // Service mutators
   const updateService = (id: string, partial: any) => {
@@ -336,8 +423,60 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [pricingPlans]);
 
   useEffect(() => {
-    localStorage.setItem('crystal_leads', JSON.stringify(leads));
+    persistLeadsLocally(leads);
   }, [leads]);
+
+  // Load leads from server and sync across browser tabs
+  useEffect(() => {
+    refreshLeads();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'crystal_leads' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) setLeads(parsed);
+        } catch { /* ignore */ }
+      }
+    };
+
+    const channel =
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel('crystal_refinishing_leads')
+        : null;
+
+    if (channel) {
+      channel.onmessage = (event) => {
+        if (event.data?.type === 'LEADS_UPDATED') {
+          const saved = localStorage.getItem('crystal_leads');
+          if (saved) {
+            try {
+              const parsed = JSON.parse(saved);
+              if (Array.isArray(parsed)) setLeads(parsed);
+            } catch { /* ignore */ }
+          }
+          refreshLeads();
+        }
+      };
+    }
+
+    const handleFocus = () => {
+      refreshLeads();
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', handleFocus);
+      channel?.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isAdminView) {
+      refreshLeads();
+    }
+  }, [isAdminView, isAuthenticated]);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -379,27 +518,78 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setBusinessSettings(prev => ({ ...prev, ...partial }));
   };
 
+  const notifyLeadsChanged = () => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('crystal_refinishing_leads');
+      channel.postMessage({ type: 'LEADS_UPDATED' });
+      channel.close();
+    }
+  };
+
   const addLead = (leadData: Omit<AdminLead, 'id' | 'createdAt' | 'status' | 'notes'> & { status?: AdminLead['status']; notes?: string }) => {
     const newLead: AdminLead = {
       ...leadData,
-      id: `lead-${Date.now()}`,
+      id: `lead-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       status: leadData.status || 'New',
       notes: leadData.notes || '',
       createdAt: new Date().toISOString()
     };
-    setLeads(prev => [newLead, ...prev]);
+
+    setLeads(prev => {
+      const next = [newLead, ...prev];
+      persistLeadsLocally(next);
+      return next;
+    });
+    notifyLeadsChanged();
+
+    void fetch('/api/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newLead)
+    }).catch(() => { /* static host fallback */ });
   };
 
   const updateLeadStatus = (id: string, status: AdminLead['status']) => {
-    setLeads(prev => prev.map(l => l.id === id ? { ...l, status } : l));
+    setLeads(prev => {
+      const next = prev.map(l => l.id === id ? { ...l, status } : l);
+      persistLeadsLocally(next);
+      return next;
+    });
+    notifyLeadsChanged();
+
+    void fetch(`/api/leads/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    }).catch(() => { /* ignore */ });
   };
 
   const updateLeadNotes = (id: string, notes: string) => {
-    setLeads(prev => prev.map(l => l.id === id ? { ...l, notes } : l));
+    setLeads(prev => {
+      const next = prev.map(l => l.id === id ? { ...l, notes } : l);
+      persistLeadsLocally(next);
+      return next;
+    });
+    notifyLeadsChanged();
+
+    void fetch(`/api/leads/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes })
+    }).catch(() => { /* ignore */ });
   };
 
   const deleteLead = (id: string) => {
-    setLeads(prev => prev.filter(l => l.id !== id));
+    setLeads(prev => {
+      const next = prev.filter(l => l.id !== id);
+      persistLeadsLocally(next);
+      return next;
+    });
+    notifyLeadsChanged();
+
+    void fetch(`/api/leads/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    }).catch(() => { /* ignore */ });
   };
 
   const resetToDefaults = () => {
@@ -408,6 +598,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.removeItem('crystal_pricing_version');
     localStorage.removeItem('crystal_services');
     localStorage.removeItem('crystal_gallery');
+    localStorage.removeItem('crystal_gallery_version');
     localStorage.removeItem('crystal_leads');
     setBusinessSettings({
       name: BUSINESS_INFO.name,
@@ -417,15 +608,15 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       primaryContactName: BUSINESS_INFO.primaryContact.name,
       primaryPhone: BUSINESS_INFO.primaryContact.phone,
       primaryPhoneEnabled: true,
-      secondaryContactName: BUSINESS_INFO.secondaryContact.name,
-      secondaryPhone: BUSINESS_INFO.secondaryContact.phone,
-      secondaryPhoneEnabled: true,
+      secondaryContactName: '',
+      secondaryPhone: '',
+      secondaryPhoneEnabled: false,
       email: BUSINESS_INFO.email,
       location: BUSINESS_INFO.location,
       servingArea: BUSINESS_INFO.servingArea,
       hours: BUSINESS_INFO.hours,
-      announcementEnabled: true,
-      announcementText: "💧 Free Estimates for Austin Bathtub & Bathroom Surface Refinishing! Call Akbar: 512-905-5823 or Alex: 737-207-1024"
+      announcementEnabled: false,
+      announcementText: "💧 Free Estimates for Austin Bathtub Refinishing! Call or Text Akbar: 512-905-5823"
     });
     setPricingPlans(PRICING_PLANS);
     setGalleryItems(BEFORE_AFTER_GALLERY);
@@ -461,6 +652,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateLeadStatus,
         updateLeadNotes,
         deleteLead,
+        refreshLeads,
         resetToDefaults
       }}
     >

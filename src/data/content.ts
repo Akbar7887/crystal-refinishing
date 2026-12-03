@@ -9,6 +9,13 @@ import beforeShowerImg from '../assets/images/before_worn_shower_1792552988713.j
 import beforeSinkImg from '../assets/images/before_worn_sink_1792552990607.jpg';
 import beforeCounterImg from '../assets/images/before_worn_counter_1792552989069.jpg';
 
+import realYellowedTubBefore from '../assets/images/real_yellowed_tub_before_1796267522146.jpg';
+import realScratchedTubBefore from '../assets/images/real_scratched_tub_before_1796267522412.jpg';
+import realStainedTubBefore from '../assets/images/real_stained_tub_before_1796267522304.jpg';
+import realShowerPanBefore from '../assets/images/real_shower_pan_before_1796267522252.jpg';
+import realShowerPanAfter from '../assets/images/real_shower_pan_after_1796267521875.jpg';
+import realBathtubAfterResult from '../assets/images/real_bathtub_after_result_1796267523110.jpg';
+
 export const BRAND_ASSETS = {
   logo: '/assets/aistudio/AB7A214F-F20A-4601-8968-5E424D83C42F_64cebb11.png',
   coverPhoto: '/assets/aistudio/Cover_photo_0c38c054.png',
@@ -66,8 +73,8 @@ export const BUSINESS_INFO = {
   name: "Crystal Refinishing",
   legalEntity: "888Stars LLC",
   tagline: "Restore the Shine. Renew Your Tub.",
-  headline: "Professional Bathtub & Bathroom Refinishing in Austin, TX",
-  subheadline: "Restore the beauty of your bathtub, shower, sink, or countertop without the high cost of replacement.",
+  headline: "Professional Bathtub Refinishing in Austin, TX",
+  subheadline: "Restore Your Bathtub to a Beautiful, Like-New Finish Without the Cost of Replacement.",
   location: "Austin, Texas, USA",
   servingArea: "Austin, Texas & Surrounding Areas",
   logo: BRAND_ASSETS.logo,
@@ -79,12 +86,7 @@ export const BUSINESS_INFO = {
     phone: "512-905-5823",
     phoneRaw: "5129055823"
   },
-  secondaryContact: {
-    name: "Alex",
-    phone: "737-207-1024",
-    phoneRaw: "7372071024"
-  },
-  email: "888starsllc@gmail.com",
+  email: "info@crystalrefinishing.com",
   hours: "Monday – Saturday: 8:00 AM – 6:00 PM",
   targetAudiences: [
     "Homeowners",
@@ -475,35 +477,84 @@ export const BEFORE_AFTER_GALLERY: BeforeAfterProject[] = [
     ]
   },
   {
-    id: "ba-bathtub-1",
+    id: "ba-real-yellowed-tub",
     category: "bathtub",
     categoryLabel: "Bathtubs",
-    tag: "Interactive Slider",
-    title: "Porcelain Cast Iron Bathtub Transformation",
-    description: "Deep surface cleaning, etching, chip repair, and multi-layer glossy white enamel refinishing.",
-    location: "Austin, TX (South Congress)",
-    beforeImage: beforeBathtubImg,
-    afterImage: serviceBathtubImg,
+    tag: "Old Yellowed Tub",
+    title: "Aged Yellowed Fiberglass Bathtub Full Renewal",
+    description: "Stripped deep oxidation, hard-water discoloration, and soap residue from an old yellowed tub, restoring a crisp glossy white finish.",
+    location: "Austin, TX (North Lamar)",
+    beforeImage: realYellowedTubBefore,
+    afterImage: realBathtubAfterResult,
     transformationHighlights: [
-      "Removed heavy rust and mineral staining",
-      "Patched porcelain chips around the drain",
-      "Smooth, high-gloss brilliant white finish"
+      "Completely eliminated heavy aging and yellowing",
+      "Thick self-leveling pour-on porcelain glaze",
+      "Completed in under 4 hours without tub removal"
     ]
   },
   {
-    id: "ba-shower-1",
+    id: "ba-real-scratched-tub",
+    category: "bathtub",
+    categoryLabel: "Bathtubs",
+    tag: "Scratched Tub Repair",
+    title: "Deep Scratched & Scuffed Porcelain Basin Reglaze",
+    description: "Mechanically smoothed abrasive scouring scratches and worn matte patches across the basin floor, sealing everything under a rock-hard gloss coat.",
+    location: "Austin, TX (South Congress)",
+    beforeImage: realScratchedTubBefore,
+    afterImage: realBathtubAfterResult,
+    transformationHighlights: [
+      "Removed deep floor scratches and scuff tracks",
+      "Etched and bonded porcelain for wet-use durability",
+      "Smooth, stain-resistant surface easy to wipe clean"
+    ]
+  },
+  {
+    id: "ba-real-stained-tub",
+    category: "bathtub",
+    categoryLabel: "Bathtubs",
+    tag: "Heavy Stains Cleared",
+    title: "Rust & Mineral Stained Cast Iron Tub Restoration",
+    description: "Neutralized stubborn brown rust streaks and dark mineral deposits around the drain and skirt before pouring a fresh bright white enamel finish.",
+    location: "Round Rock, TX",
+    beforeImage: realStainedTubBefore,
+    afterImage: serviceBathtubImg,
+    transformationHighlights: [
+      "Neutralized severe drain rust and hard-water stains",
+      "Treated exposed metal areas with corrosion primer",
+      "Restored clean, uniform glossy white appearance"
+    ]
+  },
+  {
+    id: "ba-real-shower-pan",
     category: "shower",
     categoryLabel: "Shower Bases",
-    tag: "Interactive Slider",
-    title: "Fiberglass Walk-In Shower Pan Refinishing",
-    description: "Restored yellowed, dull fiberglass shower pan with a bright, clean, water-resistant surface.",
+    tag: "Shower Pan Slider",
+    title: "Yellowed & Stained Walk-In Shower Base Pan Renewal",
+    description: "Restored a heavily discolored acrylic walk-in shower floor, resealed perimeter tile seams, and applied a bright waterproof finish.",
     location: "Austin, TX (Mueller)",
-    beforeImage: beforeShowerImg,
-    afterImage: serviceShowerImg,
+    beforeImage: realShowerPanBefore,
+    afterImage: realShowerPanAfter,
     transformationHighlights: [
-      "Eliminated ground-in yellowing and grime",
-      "Repaired micro-cracks in the fiberglass base",
-      "Clean, modern bright white appearance"
+      "Eliminated dingy yellowing and ground-in grime",
+      "Applied fresh perimeter waterproofing silicone",
+      "Ready for daily showers after 24-hour cure"
+    ]
+  },
+  {
+    id: "ba-real-finished-bathtub",
+    category: "bathtub",
+    categoryLabel: "Bathtubs",
+    tag: "Completed Result",
+    title: "Finished Mirror-Gloss Pour-On Bathtub Result",
+    description: "Real unedited post-cure result showing smooth reflective enamel along the ledge and basin of a standard residential alcove tub.",
+    location: "Austin, TX (Zilker)",
+    beforeImage: realBathtubAfterResult,
+    afterImage: realBathtubAfterResult,
+    compositeImage: realBathtubAfterResult,
+    transformationHighlights: [
+      "Zero overspray haze on walls or chrome trim",
+      "Uniform self-leveling coat with high surface gloss",
+      "Backed by our 5-year written peeling warranty"
     ]
   },
   {
@@ -558,7 +609,7 @@ export const WHY_CHOOSE_US_BENEFITS = [
   },
   {
     title: "Clear Communication",
-    description: "Upfront pricing, realistic surface assessments, and direct access to Akbar and Alex throughout your project.",
+    description: "Upfront pricing, realistic surface assessments, and direct access to Akbar throughout your project.",
     icon: "MessageSquare"
   },
   {

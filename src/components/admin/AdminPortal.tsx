@@ -58,6 +58,7 @@ export const AdminPortal: React.FC = () => {
     updateLeadStatus,
     updateLeadNotes,
     deleteLead,
+    refreshLeads,
     resetToDefaults
   } = useAdmin();
 
@@ -98,9 +99,9 @@ export const AdminPortal: React.FC = () => {
   const [newLeadName, setNewLeadName] = useState('');
   const [newLeadPhone, setNewLeadPhone] = useState('');
   const [newLeadZip, setNewLeadZip] = useState('78701');
-  const [newLeadService, setNewLeadService] = useState('TV Mount');
+  const [newLeadService, setNewLeadService] = useState('Bathtub Refinishing');
   const [newLeadDetails, setNewLeadDetails] = useState('');
-  const [newLeadPrice, setNewLeadPrice] = useState('$95');
+  const [newLeadPrice, setNewLeadPrice] = useState('$480');
 
   // Service editing state
   const [editingService, setEditingService] = useState<ServiceItem | null>(null);
@@ -552,9 +553,12 @@ export const AdminPortal: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 line-clamp-1">{lead.details}</p>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-3">
+                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-3">
                         <span><strong>Service:</strong> {lead.serviceName}</span>
-                        <span><strong>ZIP:</strong> {lead.zipCode}</span>
+                        {lead.email && lead.email !== 'Not provided' && (
+                          <span><strong>Email:</strong> {lead.email}</span>
+                        )}
+                        {lead.zipCode && <span><strong>ZIP:</strong> {lead.zipCode}</span>}
                         {lead.estimatedPrice && <span><strong>Est:</strong> {lead.estimatedPrice}</span>}
                       </div>
                     </div>
@@ -620,8 +624,15 @@ export const AdminPortal: React.FC = () => {
               {/* Actions */}
               <div className="flex items-center gap-2">
                 <button
+                  onClick={() => void refreshLeads()}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <span>Refresh</span>
+                </button>
+
+                <button
                   onClick={handleExportCSV}
-                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                   <span>Export CSV</span>
@@ -629,7 +640,7 @@ export const AdminPortal: React.FC = () => {
 
                 <button
                   onClick={() => setShowAddLeadModal(true)}
-                  className="px-3.5 py-2 rounded-xl bg-[#0062ff] hover:bg-[#0052cc] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                  className="px-3.5 py-2 rounded-xl bg-[#0062ff] hover:bg-[#0052cc] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Lead</span>
@@ -674,12 +685,22 @@ export const AdminPortal: React.FC = () => {
 
                           {/* Customer */}
                           <td className="py-3.5 px-4">
-                            <div className="font-bold text-slate-900">{lead.name}</div>
-                            <div className="text-slate-500 flex items-center gap-2 mt-0.5">
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <span>{lead.name}</span>
+                              {lead.type === 'property-management' && (
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                                  Commercial
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-slate-500 flex flex-col gap-0.5 mt-0.5">
                               <a href={`tel:${lead.phone}`} className="hover:text-[#0062ff] flex items-center gap-1 font-mono">
                                 <Phone className="w-3 h-3 text-blue-500" />
                                 <span>{lead.phone}</span>
                               </a>
+                              {lead.email && lead.email !== 'Not provided' && (
+                                <span className="text-[11px] text-slate-500 truncate max-w-[180px]">{lead.email}</span>
+                              )}
                             </div>
                           </td>
 
@@ -698,11 +719,15 @@ export const AdminPortal: React.FC = () => {
                             </p>
                           </td>
 
-                          {/* Austin ZIP */}
+                          {/* Austin ZIP / Location */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="px-2 py-1 rounded bg-slate-100 font-mono font-semibold text-slate-700">
-                              {lead.zipCode}
-                            </span>
+                            {lead.zipCode ? (
+                              <span className="px-2 py-1 rounded bg-slate-100 font-mono font-semibold text-slate-700">
+                                {lead.zipCode}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
                           </td>
 
                           {/* Status Dropdown */}
@@ -1126,65 +1151,6 @@ export const AdminPortal: React.FC = () => {
                         }}
                         className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
                         title="Remove primary phone from site"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Secondary Contact: Alex */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Secondary Phone (Alex)
-                  </span>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={businessSettings.secondaryPhoneEnabled !== false}
-                      onChange={(e) => updateBusinessSettings({ secondaryPhoneEnabled: e.target.checked })}
-                      className="w-4 h-4 text-[#0062ff] rounded border-slate-300 focus:ring-[#0062ff]"
-                    />
-                    <span className="text-xs font-medium text-slate-700">
-                      {businessSettings.secondaryPhoneEnabled !== false ? 'Active on website' : 'Hidden / Removed'}
-                    </span>
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Contact Name</label>
-                    <input
-                      type="text"
-                      defaultValue={businessSettings.secondaryContactName || 'Alex'}
-                      onBlur={(e) => updateBusinessSettings({ secondaryContactName: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-slate-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        defaultValue={businessSettings.secondaryPhone}
-                        onBlur={(e) => updateBusinessSettings({ 
-                          secondaryPhone: e.target.value
-                        })}
-                        placeholder="737-207-1024"
-                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 font-mono font-bold"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm('Disable / remove Secondary Phone number from public site?')) {
-                            updateBusinessSettings({ secondaryPhoneEnabled: false });
-                          }
-                        }}
-                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
-                        title="Remove secondary phone from site"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

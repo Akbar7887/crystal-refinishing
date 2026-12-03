@@ -11,12 +11,9 @@ export const MobileQuickBar: React.FC<MobileQuickBarProps> = ({ onOpenEstimate }
   const { businessSettings } = useAdmin();
   const phone = (businessSettings.primaryPhoneEnabled !== false && businessSettings.primaryPhone)
     ? businessSettings.primaryPhone
-    : (businessSettings.secondaryPhoneEnabled !== false && businessSettings.secondaryPhone)
-      ? businessSettings.secondaryPhone
-      : BUSINESS_INFO.primaryContact.phone;
+    : BUSINESS_INFO.primaryContact.phone;
   const phoneRaw = phone.replace(/\D/g, '');
-  const hasPhone = (businessSettings.primaryPhoneEnabled !== false && businessSettings.primaryPhone?.trim()) ||
-    (businessSettings.secondaryPhoneEnabled !== false && businessSettings.secondaryPhone?.trim());
+  const hasPhone = businessSettings.primaryPhoneEnabled !== false && Boolean(phone?.trim());
 
   return (
     <aside

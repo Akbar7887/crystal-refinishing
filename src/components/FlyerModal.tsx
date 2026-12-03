@@ -158,24 +158,6 @@ export const FlyerModal: React.FC<FlyerModalProps> = ({ isOpen, onClose, onOpenE
                   </a>
                 )}
 
-                {businessSettings.secondaryPhoneEnabled !== false && (businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone) && (
-                  <a
-                    href={`tel:${(businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone).replace(/\D/g, '')}`}
-                    className="p-3 rounded-xl bg-[#FFFDF9] border border-[#EAE1D3] hover:border-[#C49E62] flex items-center justify-between text-[#2B1D16] transition-all group shadow-xs"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#FAF5EC] text-[#9A723A] flex items-center justify-center border border-[#E2CFAF]">
-                        <Phone className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <span className="block font-bold text-[#2B1D16]">{businessSettings.secondaryContactName || 'Alex'}</span>
-                        <span className="font-mono text-[#8A652E] font-semibold">{businessSettings.secondaryPhone || BUSINESS_INFO.secondaryContact.phone}</span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] uppercase font-bold text-[#8A652E] group-hover:underline">Call / Text →</span>
-                  </a>
-                )}
-
                 <a
                   href={`mailto:${businessSettings.email || BUSINESS_INFO.email}`}
                   className="p-2.5 rounded-xl bg-[#FFFDF9] border border-[#EAE1D3] hover:border-[#C49E62] flex items-center gap-2 text-[#5A4639] hover:text-[#2B1D16] transition-all"
