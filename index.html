@@ -100,6 +100,31 @@
     </script>
   </head>
   <body class="bg-[#FAF7F2] text-[#2B1D16] antialiased font-sans selection:bg-[#E8D7BA] selection:text-[#2B1D16]">
+    <!-- Hidden static form definitions for Netlify Forms detection -->
+    <form name="free-estimate" data-netlify="true" netlify-honeypot="bot-field" enctype="multipart/form-data" hidden>
+      <input type="hidden" name="form-name" value="free-estimate" />
+      <input name="bot-field" />
+      <input type="text" name="name" />
+      <input type="tel" name="phone" />
+      <input type="email" name="email" />
+      <input type="text" name="serviceNeeded" />
+      <textarea name="message"></textarea>
+      <input type="file" name="photo" />
+    </form>
+    <form name="property-management" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="property-management" />
+      <input name="bot-field" />
+      <input type="text" name="name" />
+      <input type="text" name="companyName" />
+      <input type="tel" name="phone" />
+      <input type="email" name="email" />
+      <input type="text" name="propertyAddress" />
+      <input type="text" name="serviceType" />
+      <input type="text" name="numberOfUnits" />
+      <input type="text" name="preferredDate" />
+      <textarea name="additionalDetails"></textarea>
+    </form>
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

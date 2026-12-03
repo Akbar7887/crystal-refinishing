@@ -78,21 +78,48 @@ export const PropertyManagementSection: React.FC = () => {
     setSubmitError('');
 
     try {
-      await addLead({
-        type: 'property-management',
-        name: name.trim(),
-        companyName: companyName.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        propertyAddress: propertyAddress.trim(),
-        serviceId: serviceType.toLowerCase().replace(/\s+/g, '-'),
-        serviceName: serviceType,
-        numberOfUnits,
-        preferredDate: preferredDate || 'Flexible',
-        details: additionalDetails || `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`,
-        status: 'New',
-        notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`
-      });
+      const isLocalDev =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.endsWith('.run.app');
+
+      const netlifyPromise = !isLocalDev
+        ? fetch('/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              'form-name': 'property-management',
+              name: name.trim(),
+              companyName: companyName.trim(),
+              phone: phone.trim(),
+              email: email.trim(),
+              propertyAddress: propertyAddress.trim(),
+              serviceType,
+              numberOfUnits,
+              preferredDate: preferredDate || 'Flexible',
+              additionalDetails: additionalDetails || ''
+            }).toString()
+          }).catch(() => undefined)
+        : Promise.resolve();
+
+      await Promise.all([
+        addLead({
+          type: 'property-management',
+          name: name.trim(),
+          companyName: companyName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          propertyAddress: propertyAddress.trim(),
+          serviceId: serviceType.toLowerCase().replace(/\s+/g, '-'),
+          serviceName: serviceType,
+          numberOfUnits,
+          preferredDate: preferredDate || 'Flexible',
+          details: additionalDetails || `Property inquiry for ${numberOfUnits} of ${serviceType} at ${propertyAddress}.`,
+          status: 'New',
+          notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`
+        }),
+        netlifyPromise
+      ]);
 
       setIsSubmitting(false);
       setSubmitted(true);
