@@ -236,7 +236,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {businessSettings.primaryPhoneEnabled !== false && (businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone) && (
                 <a
                   href={`tel:${(businessSettings.primaryPhone || BUSINESS_INFO.primaryContact.phone).replace(/\D/g, '')}`}
-                  className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-[#F3ECE1] hover:bg-[#EAE0D0] border border-[#E0D2BE] shadow-2xs transition-all group cursor-pointer"
+                  className="flex items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-[#F3ECE1] hover:bg-[#EAE0D0] border border-[#E0D2BE] shadow-2xs transition-all group cursor-pointer"
                 >
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#5C3D2E] group-hover:bg-[#462D21] flex items-center justify-center text-[#FAF7F2] shrink-0 shadow-xs transition-transform group-hover:scale-105">
                     <Phone className="w-4 h-4 fill-white text-white" />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { TestimonialsSection } from './components/TestimonialsSection';
@@ -14,10 +14,14 @@ import { PropertyManagementSection } from './components/PropertyManagementSectio
 import { Footer } from './components/Footer';
 import { MobileQuickBar } from './components/MobileQuickBar';
 import { FlyerModal } from './components/FlyerModal';
-import { AdminPortal } from './components/admin/AdminPortal';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { PagePath, PAGE_TITLES, normalizePagePath, navigateToPage } from './utils/routes';
+import { PagePath, normalizePagePath, navigateToPage, applyPageMeta } from './utils/routes';
+
+// Admin portal is loaded on demand so regular visitors never download it.
+const AdminPortal = lazy(() =>
+  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+);
 
 function WebsiteContent() {
   const { isAdminView } = useAdmin();
@@ -38,7 +42,7 @@ function WebsiteContent() {
 
   useEffect(() => {
     if (!isAdminView) {
-      document.title = PAGE_TITLES[currentPath] || PAGE_TITLES['/'];
+      applyPageMeta(currentPath);
     }
   }, [currentPath, isAdminView]);
 
@@ -59,7 +63,11 @@ function WebsiteContent() {
 
   // If in Admin Mode, render the dedicated Admin Portal
   if (isAdminView) {
-    return <AdminPortal />;
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-[#5A4639]">Loading…</div>}>
+        <AdminPortal />
+      </Suspense>
+    );
   }
 
   const renderCurrentPage = () => {

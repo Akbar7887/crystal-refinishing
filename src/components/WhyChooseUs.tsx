@@ -20,27 +20,27 @@ export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEst
   const advantages = [
     {
       icon: <Wind className="w-6 h-6 text-[#9A723A]" />,
-      badge: "Eco-Safe & Non-Toxic",
-      title: "Virtually Odorless",
-      description: "Our pour-on application eliminates dangerous solvent fumes and airborne overspray. Safe for kids, pets, and occupied apartment buildings.",
+      badge: "No-Spray Application",
+      title: "Lower Odor",
+      description: "Our pour-on application avoids airborne overspray and has lower odor compared to traditional spray refinishing methods.",
     },
     {
       icon: <ShieldCheck className="w-6 h-6 text-[#9A723A]" />,
-      badge: "5-Year Guarantee",
-      title: "4x Thicker Coating",
-      description: "Unlike paper-thin spray paints that chip in a year, our self-leveling liquid enamel forms a rock-hard porcelain shell that resists standing water.",
+      badge: "5-Year Warranty",
+      title: "Controlled Coating Thickness",
+      description: "A self-leveling pour-on coating gives a durable, even, glossy finish built for daily use.",
     },
     {
       icon: <Clock className="w-6 h-6 text-[#9A723A]" />,
       badge: "Same-Day Service",
       title: "Ready in 24 Hours",
-      description: "Our certified refinishers complete the job in 3 to 4 hours. The surface cures overnight so you can take a shower the very next day.",
+      description: "Most jobs are completed in 3 to 4 hours. The surface cures overnight, and it is typically ready for use in about 24 hours.",
     },
     {
       icon: <DollarSign className="w-6 h-6 text-[#9A723A]" />,
-      badge: "Save $3,000+",
-      title: "Save 75% vs. Replacement",
-      description: "Full tub replacement costs $3,500–$6,000+ with messy demolition. Crystal Refinishing gives you a brand-new glossy finish for only $400–$650.",
+      badge: "Affordable Alternative",
+      title: "Save vs. Replacement",
+      description: "Replacing a tub often means demolition, plumbing and tile work. Refinishing renews the surface you already have, with bathtub reglazing starting at $480.",
     },
   ];
 
@@ -63,7 +63,7 @@ export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEst
           </h2>
 
           <p className="mt-3 text-[#5A4639] text-sm sm:text-base leading-relaxed">
-            We deliver showroom-quality bathroom resurfacing across Austin with our signature odorless, thick-glaze technology.
+            We deliver showroom-quality bathroom resurfacing across Austin with a careful, no-spray pour-on process.
           </p>
         </div>
 

@@ -387,6 +387,10 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : parsed.email;
         return {
           ...parsed,
+          hours:
+            !parsed.hours || parsed.hours === 'Monday – Saturday: 8:00 AM – 6:00 PM'
+              ? BUSINESS_INFO.hours
+              : parsed.hours,
           email: cleanedEmail,
           secondaryContactName: '',
           secondaryPhone: '',
@@ -441,7 +445,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return REFINISHING_SERVICES.map(s => ({
       ...s,
-      startingPrice: s.category === 'bathtub' ? '$510' : s.category === 'shower' ? '$395' : s.category === 'sink' ? '$295' : '$260',
       typicalTime: '3–5 hours',
       shortDesc: s.description
     }));
@@ -449,7 +452,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Gallery State
   const [galleryItems, setGalleryItems] = useState<AdminGalleryItem[]>(() => {
-    const galleryVersion = 'v2_15_real_work_photos';
+    const galleryVersion = 'v4_own_photos_only';
     const savedVersion = localStorage.getItem('crystal_gallery_version');
     const saved = localStorage.getItem('crystal_gallery');
 
@@ -468,7 +471,11 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           const defaultIds = new Set(BEFORE_AFTER_GALLERY.map(item => item.id));
-          const deprecatedIds = new Set(['ba-bathtub-1', 'ba-shower-1']);
+          const deprecatedIds = new Set([
+            'ba-bathtub-1', 'ba-shower-1',
+            'ba-real-yellowed-tub', 'ba-real-scratched-tub', 'ba-real-stained-tub', 'ba-real-shower-pan', 'ba-real-finished-bathtub', 'ba-sink-1', 'ba-counter-1',
+            'ba-bathtub-no-marks', 'ba-bathtub-subway-tile', 'ba-color-change-almond',
+          ]);
           customUploads = parsed.filter(
             (item: AdminGalleryItem) => item && item.id && !defaultIds.has(item.id) && !deprecatedIds.has(item.id)
           );

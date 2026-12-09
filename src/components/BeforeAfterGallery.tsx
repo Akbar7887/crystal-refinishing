@@ -25,15 +25,17 @@ export const BeforeAfterGallery: React.FC<BeforeAfterGalleryProps> = ({
     'ba-counter-1': 50
   });
 
-  const hasJacuzzi = galleryItems.some(p => p.category === 'jacuzzi');
+  // Only show a category tab when it has at least one project.
   const categories = [
     { id: 'all', label: `All Transformations (${galleryItems.length})` },
-    { id: 'bathtub', label: 'Bathtubs' },
-    { id: 'color-change', label: 'Color Modernization' },
-    { id: 'shower', label: 'Shower Bases' },
-    { id: 'sink', label: 'Sinks' },
-    { id: 'countertop', label: 'Countertops' },
-    ...(hasJacuzzi ? [{ id: 'jacuzzi', label: 'Jacuzzi / Whirlpool' }] : [])
+    ...[
+      { id: 'bathtub', label: 'Bathtubs' },
+      { id: 'color-change', label: 'Color Modernization' },
+      { id: 'shower', label: 'Shower Bases' },
+      { id: 'sink', label: 'Sinks' },
+      { id: 'countertop', label: 'Countertops' },
+      { id: 'jacuzzi', label: 'Jacuzzi / Whirlpool' },
+    ].filter((c) => galleryItems.some((p) => p.category === c.id)),
   ];
 
   const filteredProjects = activeCategory === 'all'
@@ -145,10 +147,10 @@ export const BeforeAfterGallery: React.FC<BeforeAfterGalleryProps> = ({
                       {project.tag || "Before & After"}
                     </div>
 
-                    {/* Verified Job */}
+                    {/* Location */}
                     <div className="absolute bottom-3 left-3 z-10 px-2.5 py-1 rounded-full bg-[#5C3D2E]/90 backdrop-blur-md text-[#FAF7F2] text-[10px] font-bold tracking-wide flex items-center gap-1 shadow-sm border border-[#C49E62]/40">
                       <CheckCircle2 className="w-3 h-3 text-[#E6C994]" />
-                      <span>Verified Austin Job</span>
+                      <span>{project.location}</span>
                     </div>
 
                     {/* Zoom Lightbox Trigger */}

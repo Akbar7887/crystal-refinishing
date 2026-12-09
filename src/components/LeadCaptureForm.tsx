@@ -339,7 +339,7 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
               <div className="pt-4 border-t border-[#EAE1D3] text-sm text-[#4E3B30] space-y-2.5">
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-4 h-4 text-[#9A723A] shrink-0" />
-                  <span>{businessSettings.hours || 'Mon – Sat: 8:00 AM – 6:00 PM'}</span>
+                  <span>{businessSettings.hours || 'Mon – Sun: 8:00 AM – 6:00 PM'}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <MapPin className="w-4 h-4 text-[#9A723A] shrink-0" />

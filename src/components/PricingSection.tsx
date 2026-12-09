@@ -162,7 +162,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
                           className="text-[11px] text-[#6B574A] hover:text-[#8A652E] inline-flex items-center gap-1 font-medium transition-colors"
                         >
                           <MessageSquare className="w-3 h-3 text-[#9A723A]" />
-                          <span>Text photo to {primaryPhone} for 5-min quote</span>
+                          <span>Text photo to {primaryPhone} for a fast quote</span>
                         </a>
                       </div>
                     )}
@@ -187,7 +187,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
                 Property Management & Turnover Volume Rates
               </h3>
               <p className="text-xs sm:text-sm text-[#5A4639] mt-1.5 max-w-2xl leading-relaxed">
-                Managing multi-unit turns in Austin? We offer volume contract pricing (10%–25% off), rapid 24-hr tenant turnaround, priority scheduling, and Net-30 invoicing for property managers and real estate investors.
+                Managing multi-unit turns in Austin? Ask about volume pricing and scheduling around tenant turnovers for property managers and real estate investors.
               </p>
             </div>
           </div>
@@ -222,7 +222,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
               Crystal Refinishing vs. Full Bathroom Replacement
             </h3>
             <p className="mt-2 text-[#5A4639] text-xs sm:text-sm">
-              See why hundreds of Austin homeowners and apartment managers choose professional surface renewal over demolition.
+              See how professional surface renewal compares with full replacement.
             </p>
           </div>
 
@@ -310,7 +310,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
               Want an exact quote for your bathtub, shower, sink or tile?
             </h3>
             <p className="text-[#D8CBBF] text-xs sm:text-sm max-w-xl">
-              Snap 1 or 2 photos of your surface and text them directly to our team. We will respond with an exact price and timeline in under 10 minutes.
+              Snap 1 or 2 photos of your surface and text them directly to our team. We will get back to you quickly with a price and timeline.
             </p>
           </div>
 
