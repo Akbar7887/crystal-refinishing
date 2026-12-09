@@ -10,6 +10,9 @@ import beforeSinkImg from '../assets/images/before_worn_sink_1792552990607.jpg';
 import beforeCounterImg from '../assets/images/before_worn_counter_1792552989069.jpg';
 
 
+/** Web3Forms access key: website inquiries are emailed to the owner. Get one free at web3forms.com. */
+export const LEAD_EMAIL_ACCESS_KEY = "";
+
 export const GOOGLE_REVIEWS_URL = "https://maps.app.goo.gl/rMPUVU1kNW7fA27y5";
 
 export const BRAND_ASSETS = {

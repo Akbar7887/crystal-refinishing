@@ -10,9 +10,12 @@ Originally generated in Google AI Studio; now maintained with Claude Code.
 - `@google/genai` is a leftover dependency from AI Studio — not used in `src/`.
 
 ## Hosting
-- Netlify, auto-deploys from `main` on GitHub (`netlify.toml`: `npm run build` → `dist`, SPA redirect).
-- Netlify is static: `server.ts` (Express + `/api/leads` backed by `.data/leads.json`) only runs in local dev (`npm run dev`); in production those calls are not served. Firestore is the real lead store.
-- `bun.lock` is the lockfile Netlify uses. Don't commit a `package-lock.json`.
+- GitHub Pages, built and published by `.github/workflows/deploy.yml` on every push to `main` (Bun install + `vite build` → `dist`). Moved off Netlify in Dec 2026 because the free plan paused deploys. DNS stays at Squarespace (apex A records → GitHub Pages, `www` CNAME → akbar7887.github.io); MX/SPF/Google verification TXT records there must be kept.
+- No SPA fallback on GitHub Pages: every route has its own `<page>.html` (see SEO below); unknown URLs get `404.html`.
+- Static hosting only: `server.ts` (Express + `/api/leads`, `.data/leads.json`) runs only in local dev. Firestore is the real lead store.
+- Website inquiries: saved to Firestore and emailed to the owner via Web3Forms (`LEAD_EMAIL_ACCESS_KEY` in `content.ts`, `src/utils/leadEmail.ts`). A submission succeeds if either channel works.
+- `netlify.toml` is a leftover from Netlify hosting.
+- `bun.lock` is the lockfile CI uses. Don't commit a `package-lock.json`.
 
 ## Commands
 - Local install: `npm install --legacy-peer-deps --no-package-lock` (esbuild peer conflict between vite 8 and the pinned `esbuild@^0.25`).

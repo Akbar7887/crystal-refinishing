@@ -20,6 +20,7 @@ import { BUSINESS_INFO, REFINISHING_SERVICES, BRAND_ASSETS } from '../data/conte
 import { useAdmin } from '../context/AdminContext';
 import { trackGoogleAdsConversion } from '../utils/analytics';
 import { compressImageForLead } from '../utils/imageCompression';
+import { deliverLead, emailLeadToOwner } from '../utils/leadEmail';
 
 interface LeadCaptureFormProps {
   initialServiceId?: string;
@@ -165,37 +166,13 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
       const cleanEmail = email.trim();
       const cleanMessage = message.trim() || `Requested quote for ${serviceNeeded}`;
 
-      // Submit to Netlify Forms when deployed on Netlify / live custom domain
-      const isLocalDev =
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.run.app');
-
-      const netlifyPromise = !isLocalDev
-        ? (() => {
-            const formData = new FormData();
-            formData.append('form-name', 'free-estimate');
-            formData.append('name', fullName.trim());
-            formData.append('phone', phone.trim());
-            formData.append('email', cleanEmail || 'Not provided');
-            formData.append('serviceNeeded', serviceNeeded);
-            formData.append('message', cleanMessage);
-            if (selectedPhoto) {
-              formData.append('photo', selectedPhoto);
-            }
-            return fetch('/', {
-              method: 'POST',
-              body: formData
-            }).catch(() => undefined);
-          })()
-        : Promise.resolve();
 
       const compressedPhotoDataUrl = selectedPhoto
         ? await compressImageForLead(selectedPhoto)
         : undefined;
 
-      // Save lead into Firebase Firestore central database & submit Netlify Form notification
-      await Promise.all([
+      // Save the lead to Firestore and email it to the owner
+      await deliverLead(
         addLead({
           type: 'residential',
           name: fullName.trim().slice(0, 120),
@@ -212,8 +189,15 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
           status: 'New',
           notes: `Submitted via Contact / Free Estimate form. Phone: ${phone.trim()}.${cleanEmail ? ` Email: ${cleanEmail}.` : ''}`.slice(0, 400)
         }),
-        netlifyPromise
-      ]);
+        emailLeadToOwner(`New estimate request: ${serviceNeeded} – ${fullName.trim()}`, {
+          'Name': fullName.trim(),
+          'Phone': phone.trim(),
+          'Email': cleanEmail || 'Not provided',
+          'Service': serviceNeeded,
+          'Message': cleanMessage,
+          'Photo': selectedPhoto ? 'Attached – open the lead in the admin portal to see it' : 'None',
+        })
+      );
 
       setIsSubmitting(false);
       setSubmitted(true);

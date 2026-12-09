@@ -11,7 +11,7 @@ const escapeHtml = (value: string) =>
 /**
  * Writes dist/<page>.html for every route, each with its own title, description,
  * canonical and social tags, so search engines see the right metadata without running JS.
- * Netlify serves these files before falling back to the SPA redirect.
+ * GitHub Pages serves /gallery from gallery.html (no trailing-slash redirect).
  */
 function perPageHtml(): Plugin {
   return {
@@ -34,10 +34,18 @@ function perPageHtml(): Plugin {
           .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${description}$2`)
           .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${title}$2`)
           .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${description}$2`);
-        // gallery.html (not gallery/index.html): Netlify serves it at /gallery without a trailing-slash redirect.
+        // gallery.html, not gallery/index.html: served at /gallery without a trailing-slash redirect.
         const outFile = page === '/' ? path.join(distDir, 'index.html') : path.join(distDir, `${page.slice(1)}.html`);
         fs.writeFileSync(outFile, html);
       }
+
+      // Pages that load the app but must stay out of search results:
+      // /admin (admin portal) and 404.html (served by GitHub Pages for unknown URLs).
+      const noindex = template
+        .replace(/<link rel="canonical" href="[^"]*" \/?>\s*/, '')
+        .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex" />');
+      fs.writeFileSync(path.join(distDir, 'admin.html'), noindex.replace(/<title>[^<]*<\/title>/, '<title>Admin | Crystal Refinishing</title>'));
+      fs.writeFileSync(path.join(distDir, '404.html'), noindex.replace(/<title>[^<]*<\/title>/, '<title>Page Not Found | Crystal Refinishing</title>'));
     },
   };
 }

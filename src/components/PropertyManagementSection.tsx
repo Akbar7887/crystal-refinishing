@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Building2, CheckCircle2, Phone, Mail, Send, AlertCircle, Clock, ShieldCheck, Calendar, Sparkles } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/content';
 import { useAdmin } from '../context/AdminContext';
+import { deliverLead, emailLeadToOwner } from '../utils/leadEmail';
 import { trackGoogleAdsConversion } from '../utils/analytics';
 
 export const PropertyManagementSection: React.FC = () => {
@@ -78,31 +79,8 @@ export const PropertyManagementSection: React.FC = () => {
     setSubmitError('');
 
     try {
-      const isLocalDev =
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.run.app');
 
-      const netlifyPromise = !isLocalDev
-        ? fetch('/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              'form-name': 'property-management',
-              name: name.trim(),
-              companyName: companyName.trim(),
-              phone: phone.trim(),
-              email: email.trim(),
-              propertyAddress: propertyAddress.trim(),
-              serviceType,
-              numberOfUnits,
-              preferredDate: preferredDate || 'Flexible',
-              additionalDetails: additionalDetails || ''
-            }).toString()
-          }).catch(() => undefined)
-        : Promise.resolve();
-
-      await Promise.all([
+      await deliverLead(
         addLead({
           type: 'property-management',
           name: name.trim().slice(0, 120),
@@ -122,8 +100,18 @@ export const PropertyManagementSection: React.FC = () => {
           status: 'New',
           notes: `Company: ${companyName.trim()}. Preferred Date: ${preferredDate || 'N/A'}. Units: ${numberOfUnits}.`.slice(0, 400)
         }),
-        netlifyPromise
-      ]);
+        emailLeadToOwner(`New property management request – ${companyName.trim() || name.trim()}`, {
+          'Name': name.trim(),
+          'Company': companyName.trim(),
+          'Phone': phone.trim(),
+          'Email': email.trim(),
+          'Property address': propertyAddress.trim(),
+          'Service': serviceType,
+          'Units': numberOfUnits,
+          'Preferred date': preferredDate || 'Flexible',
+          'Details': additionalDetails || '',
+        })
+      );
 
       setIsSubmitting(false);
       setSubmitted(true);
