@@ -34,6 +34,10 @@ const DEFAULT_HIGHLIGHTS = [
   'Backed by our 5-year adhesion warranty',
 ];
 
+// Each gallery project is one Firestore document (1 MB max) holding up to two photos,
+// so every photo is kept under ~380 KB.
+const MAX_PHOTO_DATA_URL_LENGTH = 380_000;
+
 function compressImageFile(file: File, maxDimension = 1400, quality = 0.82): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
@@ -77,7 +81,16 @@ function compressImageFile(file: File, maxDimension = 1400, quality = 0.82): Pro
         }
 
         ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-        const compressed = canvas.toDataURL('image/jpeg', quality);
+        let q = quality;
+        let compressed = canvas.toDataURL('image/jpeg', q);
+        while (compressed.length > MAX_PHOTO_DATA_URL_LENGTH && q > 0.4) {
+          q -= 0.08;
+          compressed = canvas.toDataURL('image/jpeg', q);
+        }
+        if (compressed.length > MAX_PHOTO_DATA_URL_LENGTH) {
+          reject(new Error('This photo is too large even after compression. Please use a smaller photo.'));
+          return;
+        }
         resolve(compressed);
       };
       img.src = result;

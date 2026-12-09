@@ -66,7 +66,8 @@ export const AdminPortal: React.FC = () => {
     updateLeadNotes,
     deleteLead,
     refreshLeads,
-    resetToDefaults
+    resetToDefaults,
+    contentSaveError
   } = useAdmin();
 
   const [previewPhotoLead, setPreviewPhotoLead] = useState<AdminLead | null>(null);
@@ -428,6 +429,11 @@ export const AdminPortal: React.FC = () => {
 
       {/* Main Admin Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {contentSaveError && (
+          <div role="alert" className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            {contentSaveError}
+          </div>
+        )}
 
         {/* 1. OVERVIEW TAB */}
         {activeTab === 'overview' && (

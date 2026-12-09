@@ -17,6 +17,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   Timestamp
 } from 'firebase/firestore';
 import {
@@ -98,6 +99,58 @@ export interface AdminUserInfo {
   photoURL: string | null;
 }
 
+function defaultBusinessSettings(): BusinessSettings {
+  return {
+    name: BUSINESS_INFO.name,
+    tagline: BUSINESS_INFO.tagline,
+    headline: BUSINESS_INFO.headline,
+    subheadline: BUSINESS_INFO.subheadline,
+    primaryContactName: BUSINESS_INFO.primaryContact.name,
+    primaryPhone: BUSINESS_INFO.primaryContact.phone,
+    primaryPhoneEnabled: true,
+    secondaryContactName: '',
+    secondaryPhone: '',
+    secondaryPhoneEnabled: false,
+    email: BUSINESS_INFO.email,
+    location: BUSINESS_INFO.location,
+    servingArea: BUSINESS_INFO.servingArea,
+    hours: BUSINESS_INFO.hours,
+    announcementEnabled: false,
+    announcementText: "💧 Free Estimates for Austin Bathtub Refinishing! Call or Text Akbar: 512-905-5823",
+    owner: BUSINESS_INFO.primaryContact.name,
+    phone: BUSINESS_INFO.primaryContact.phone,
+    phoneRaw: BUSINESS_INFO.primaryContact.phoneRaw,
+  };
+}
+
+/** Firestore rejects `undefined` values; a JSON round trip drops them. */
+function stripUndefined<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Single-photo gallery items repeat the same (possibly large) image in three fields.
+ * Store it once to stay well under Firestore's 1 MB document limit.
+ */
+function galleryItemToStored(item: AdminGalleryItem): Record<string, unknown> {
+  const stored: Record<string, unknown> = stripUndefined({ ...item });
+  delete stored.order;
+  if (item.compositeImage && item.beforeImage === item.compositeImage) delete stored.beforeImage;
+  if (item.compositeImage && item.afterImage === item.compositeImage) delete stored.afterImage;
+  return stored;
+}
+
+function galleryItemFromStored(data: Record<string, unknown>): AdminGalleryItem {
+  const item = { ...data } as unknown as AdminGalleryItem & { order?: number; updatedAt?: unknown };
+  delete item.order;
+  delete item.updatedAt;
+  if (item.compositeImage) {
+    item.beforeImage = item.beforeImage || item.compositeImage;
+    item.afterImage = item.afterImage || item.compositeImage;
+  }
+  return item;
+}
+
 const VALID_STATUSES: ReadonlySet<LeadStatus> = new Set([
   'New',
   'Contacted',
@@ -107,57 +160,10 @@ const VALID_STATUSES: ReadonlySet<LeadStatus> = new Set([
   'Archived'
 ]);
 
-const INITIAL_LEADS: AdminLead[] = [
-  {
-    id: 'lead-pm-1',
-    type: 'property-management',
-    name: 'Marcus Vance',
-    companyName: 'Apex Capital Property Management',
-    phone: '512-441-2980',
-    email: 'm.vance@apexcapitaltx.com',
-    propertyAddress: '2400 S Congress Ave, Austin, TX 78704',
-    zipCode: '78704',
-    serviceId: 'bathtub-refinishing',
-    serviceName: 'Bathtub Refinishing',
-    numberOfUnits: '6 Units (Tenant Turnover)',
-    preferredDate: 'Next Tuesday',
-    details: 'Need 6 cast-iron bathtubs refinished during unit turns before November leases start. Looking for affordable alternative to replacing tubs.',
-    estimatedPrice: '$1,800 total estimate',
-    status: 'New',
-    notes: 'Urgent turnaround requested. Prefers morning site walk.',
-    createdAt: new Date(Date.now() - 3600000 * 3).toISOString()
-  },
-  {
-    id: 'lead-res-1',
-    type: 'residential',
-    name: 'Emily Thornton',
-    phone: '512-820-9143',
-    email: 'emily.thornton.atx@gmail.com',
-    zipCode: '78759',
-    serviceId: 'bathtub-refinishing',
-    serviceName: 'Bathtub & Tile Surround Refinishing',
-    details: 'Have a discolored yellowed porcelain tub with chipped enamel near the drain. Looking for a fresh glossy white look.',
-    estimatedPrice: '$350',
-    status: 'Quote Sent',
-    notes: 'Sent quote via text. Customer sent photos.',
-    createdAt: new Date(Date.now() - 3600000 * 20).toISOString()
-  },
-  {
-    id: 'lead-res-2',
-    type: 'residential',
-    name: 'Carlos Mendez',
-    phone: '737-550-1842',
-    email: 'cmendez88@outlook.com',
-    zipCode: '78745',
-    serviceId: 'countertop-refinishing',
-    serviceName: 'Countertop Refinishing',
-    details: 'Cultured marble double-sink vanity countertop with stains and scratches in master bath. Want modern stone fleck finish.',
-    estimatedPrice: '$280',
-    status: 'Scheduled',
-    notes: 'Confirmed for Friday 9:00 AM. Assigned to Akbar.',
-    createdAt: new Date(Date.now() - 3600000 * 48).toISOString()
-  }
-];
+// Demo inquiries that early AI Studio builds stored in visitors' browsers. Never migrate them.
+const DEMO_LEAD_IDS: ReadonlySet<string> = new Set(['lead-pm-1', 'lead-res-1', 'lead-res-2']);
+
+const INITIAL_LEADS: AdminLead[] = [];
 
 function sanitizeLeadId(rawId?: string): string {
   const cleaned = (rawId || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
@@ -330,6 +336,9 @@ interface AdminContextType {
 
   // Reset
   resetToDefaults: () => void;
+
+  /** Set when an admin edit could not be saved to Firestore. */
+  contentSaveError: string;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
@@ -369,127 +378,85 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // Business settings
-  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(() => {
-    const defaultAnnouncement = "💧 Free Estimates for Austin Bathtub Refinishing! Call or Text Akbar: 512-905-5823";
-    const saved = localStorage.getItem('crystal_business_settings');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const cleanedAnnouncement =
-          typeof parsed.announcementText === 'string' &&
-          (parsed.announcementText.includes('Alex') || parsed.announcementText.includes('737-207'))
-            ? defaultAnnouncement
-            : (parsed.announcementText || defaultAnnouncement);
-        const cleanedEmail =
-          !parsed.email || parsed.email === '888starsllc@gmail.com'
-            ? BUSINESS_INFO.email
-            : parsed.email;
-        return {
-          ...parsed,
-          hours:
-            !parsed.hours || parsed.hours === 'Monday – Saturday: 8:00 AM – 6:00 PM'
-              ? BUSINESS_INFO.hours
-              : parsed.hours,
-          email: cleanedEmail,
-          secondaryContactName: '',
-          secondaryPhone: '',
-          secondaryPhoneEnabled: false,
-          announcementText: cleanedAnnouncement,
-        };
-      } catch { /* ignore */ }
-    }
-    return {
-      name: BUSINESS_INFO.name,
-      tagline: BUSINESS_INFO.tagline,
-      headline: BUSINESS_INFO.headline,
-      subheadline: BUSINESS_INFO.subheadline,
-      primaryContactName: BUSINESS_INFO.primaryContact.name,
-      primaryPhone: BUSINESS_INFO.primaryContact.phone,
-      primaryPhoneEnabled: true,
-      secondaryContactName: '',
-      secondaryPhone: '',
-      secondaryPhoneEnabled: false,
-      email: BUSINESS_INFO.email,
-      location: BUSINESS_INFO.location,
-      servingArea: BUSINESS_INFO.servingArea,
-      hours: BUSINESS_INFO.hours,
-      announcementEnabled: false,
-      announcementText: defaultAnnouncement,
-      owner: BUSINESS_INFO.primaryContact.name,
-      phone: BUSINESS_INFO.primaryContact.phone,
-      phoneRaw: BUSINESS_INFO.primaryContact.phoneRaw
-    };
-  });
+  // Site content (business settings, pricing, gallery).
+  // Defaults come from src/data/content.ts; saved admin edits are loaded from Firestore
+  // (siteContent/settings, siteContent/pricing, gallery/*) so every visitor sees them.
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(defaultBusinessSettings);
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(PRICING_PLANS);
+  const [services, setServices] = useState<any[]>(() =>
+    REFINISHING_SERVICES.map(s => ({ ...s, typicalTime: '3–5 hours', shortDesc: s.description }))
+  );
+  const [galleryItems, setGalleryItems] = useState<AdminGalleryItem[]>(BEFORE_AFTER_GALLERY);
+  const gallerySeededRef = useRef<boolean>(false);
+  const [contentSaveError, setContentSaveError] = useState<string>('');
 
-  // Pricing Plans State
-  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() => {
-    const currentVersion = 'v4_paired_compact_photos';
-    const savedVersion = localStorage.getItem('crystal_pricing_version');
-    if (savedVersion === currentVersion) {
-      const saved = localStorage.getItem('crystal_pricing_plans');
-      if (saved) {
-        try { return JSON.parse(saved); } catch { /* ignore */ }
+  useEffect(() => {
+    // Old builds cached site content in the browser; it is no longer used.
+    ['crystal_business_settings', 'crystal_pricing_plans', 'crystal_pricing_version', 'crystal_services',
+      'crystal_gallery', 'crystal_gallery_version'].forEach(key => localStorage.removeItem(key));
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const [settingsSnap, pricingSnap, galleryMetaSnap] = await Promise.all([
+          getDoc(doc(db, 'siteContent', 'settings')),
+          getDoc(doc(db, 'siteContent', 'pricing')),
+          getDoc(doc(db, 'siteContent', 'gallery')),
+        ]);
+        if (cancelled) return;
+        if (settingsSnap.exists()) {
+          const saved = settingsSnap.data().settings as Partial<BusinessSettings> | undefined;
+          if (saved) setBusinessSettings({ ...defaultBusinessSettings(), ...saved });
+        }
+        if (pricingSnap.exists()) {
+          const plans = pricingSnap.data().plans;
+          if (Array.isArray(plans)) setPricingPlans(plans as PricingPlan[]);
+        }
+        if (galleryMetaSnap.exists()) {
+          const itemsSnap = await getDocs(query(collection(db, 'gallery'), orderBy('order', 'asc')));
+          if (cancelled) return;
+          gallerySeededRef.current = true;
+          setGalleryItems(itemsSnap.docs.map(d => galleryItemFromStored(d.data())));
+        }
+      } catch (error) {
+        // Visitors still get the built-in defaults if Firestore is unreachable.
+        console.error('Could not load saved site content:', error);
       }
-    }
-    localStorage.setItem('crystal_pricing_version', currentVersion);
-    localStorage.setItem('crystal_pricing_plans', JSON.stringify(PRICING_PLANS));
-    return PRICING_PLANS;
-  });
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
-  // Services State
-  const [services, setServices] = useState<any[]>(() => {
-    const saved = localStorage.getItem('crystal_services');
-    if (saved) {
-      try { return JSON.parse(saved); } catch { /* ignore */ }
-    }
-    return REFINISHING_SERVICES.map(s => ({
-      ...s,
-      typicalTime: '3–5 hours',
-      shortDesc: s.description
-    }));
-  });
+  const reportSaveError = (what: string, error: unknown) => {
+    console.error(`Failed to save ${what}:`, error);
+    setContentSaveError(
+      `Could not save ${what} to the server. The change is visible only in this browser until it is saved. ` +
+      'Check that you are signed in as the administrator, then try again.'
+    );
+  };
 
-  // Gallery State
-  const [galleryItems, setGalleryItems] = useState<AdminGalleryItem[]>(() => {
-    const galleryVersion = 'v4_own_photos_only';
-    const savedVersion = localStorage.getItem('crystal_gallery_version');
-    const saved = localStorage.getItem('crystal_gallery');
+  const saveSettingsRemote = (next: BusinessSettings) => {
+    setContentSaveError('');
+    setDoc(doc(db, 'siteContent', 'settings'), { settings: stripUndefined(next), updatedAt: serverTimestamp() })
+      .catch(error => reportSaveError('business settings', error));
+  };
 
-    if (savedVersion === galleryVersion && saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      } catch { /* ignore */ }
-    }
+  const savePricingRemote = (next: PricingPlan[]) => {
+    setContentSaveError('');
+    setDoc(doc(db, 'siteContent', 'pricing'), { plans: stripUndefined(next), updatedAt: serverTimestamp() })
+      .catch(error => reportSaveError('pricing', error));
+  };
 
-    let customUploads: AdminGalleryItem[] = [];
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const defaultIds = new Set(BEFORE_AFTER_GALLERY.map(item => item.id));
-          const deprecatedIds = new Set([
-            'ba-bathtub-1', 'ba-shower-1',
-            'ba-real-yellowed-tub', 'ba-real-scratched-tub', 'ba-real-stained-tub', 'ba-real-shower-pan', 'ba-real-finished-bathtub', 'ba-sink-1', 'ba-counter-1',
-            'ba-bathtub-no-marks', 'ba-bathtub-subway-tile', 'ba-color-change-almond',
-          ]);
-          customUploads = parsed.filter(
-            (item: AdminGalleryItem) => item && item.id && !defaultIds.has(item.id) && !deprecatedIds.has(item.id)
-          );
-        }
-      } catch { /* ignore */ }
-    }
-
-    const merged = [...customUploads, ...BEFORE_AFTER_GALLERY];
-    try {
-      localStorage.setItem('crystal_gallery_version', galleryVersion);
-      localStorage.setItem('crystal_gallery', JSON.stringify(merged));
-    } catch { /* ignore storage quota */ }
-    return merged;
-  });
+  /** Writes the whole gallery (used the first time it is saved and on reset). */
+  const saveWholeGalleryRemote = async (items: AdminGalleryItem[], removedIds: string[] = []) => {
+    const batch = writeBatch(db);
+    removedIds.forEach(id => batch.delete(doc(db, 'gallery', id)));
+    items.forEach((item, index) =>
+      batch.set(doc(db, 'gallery', item.id), { ...galleryItemToStored(item), order: index, updatedAt: serverTimestamp() })
+    );
+    batch.set(doc(db, 'siteContent', 'gallery'), { seeded: true, updatedAt: serverTimestamp() });
+    await batch.commit();
+    gallerySeededRef.current = true;
+  };
 
   // Leads State (initially preserves existing browser localStorage records without overwriting)
   const [leads, setLeads] = useState<AdminLead[]>(() => {
@@ -497,7 +464,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return parsed.filter((l: AdminLead) => l && !DEMO_LEAD_IDS.has(l.id));
       } catch { /* ignore */ }
     }
     return INITIAL_LEADS;
@@ -594,7 +561,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           for (const item of parsed) {
-            if (item && typeof item === 'object' && item.id) {
+            if (item && typeof item === 'object' && item.id && !DEMO_LEAD_IDS.has(item.id)) {
               candidates.push(item as AdminLead);
             }
           }
@@ -608,7 +575,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const data = await res.json();
         if (Array.isArray(data.leads)) {
           for (const item of data.leads) {
-            if (item && typeof item === 'object' && item.id) {
+            if (item && typeof item === 'object' && item.id && !DEMO_LEAD_IDS.has(item.id)) {
               candidates.push(item as AdminLead);
             }
           }
@@ -709,7 +676,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // Service mutators
+  // Service mutators (services are only shown inside the admin portal)
   const updateService = (id: string, partial: any) => {
     setServices(prev => prev.map(s => s.id === id ? { ...s, ...partial } : s));
   };
@@ -722,57 +689,59 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Gallery mutators
-  const persistGallery = (nextItems: AdminGalleryItem[]) => {
-    localStorage.setItem('crystal_gallery', JSON.stringify(nextItems));
-  };
-
   const addGalleryItem = (item: Omit<AdminGalleryItem, 'id'> | AdminGalleryItem) => {
     const newItem: AdminGalleryItem = {
       ...item,
       id: 'id' in item && item.id ? item.id : `gallery-${Date.now()}`,
     };
     const next = [newItem, ...galleryItems];
-    persistGallery(next);
     setGalleryItems(next);
+    setContentSaveError('');
+    saveWholeGalleryRemote(next).catch(error => reportSaveError('the gallery', error));
   };
 
   const updateGalleryItem = (id: string, partial: Partial<AdminGalleryItem>) => {
     const next = galleryItems.map(g => g.id === id ? { ...g, ...partial } : g);
-    persistGallery(next);
     setGalleryItems(next);
+    setContentSaveError('');
+    const updated = next.find(g => g.id === id);
+    if (gallerySeededRef.current && updated) {
+      setDoc(doc(db, 'gallery', id), {
+        ...galleryItemToStored(updated),
+        order: next.indexOf(updated),
+        updatedAt: serverTimestamp(),
+      }).catch(error => reportSaveError('the gallery', error));
+    } else {
+      saveWholeGalleryRemote(next).catch(error => reportSaveError('the gallery', error));
+    }
   };
 
   const deleteGalleryItem = (id: string) => {
     const next = galleryItems.filter(g => g.id !== id);
-    try {
-      persistGallery(next);
-    } catch { /* ignore */ }
     setGalleryItems(next);
+    setContentSaveError('');
+    const save = gallerySeededRef.current
+      ? deleteDoc(doc(db, 'gallery', id))
+      : saveWholeGalleryRemote(next);
+    save.catch(error => reportSaveError('the gallery', error));
   };
 
   // Pricing Plans mutators
   const updatePricingPlan = (id: string, partial: Partial<PricingPlan>) => {
-    setPricingPlans(prev => prev.map(p => p.id === id ? { ...p, ...partial } : p));
+    const next = pricingPlans.map(p => p.id === id ? { ...p, ...partial } : p);
+    setPricingPlans(next);
+    savePricingRemote(next);
   };
   const addPricingPlan = (planData: Omit<PricingPlan, 'id'>) => {
-    const newPlan: PricingPlan = {
-      ...planData,
-      id: `pricing-${Date.now()}`
-    };
-    setPricingPlans(prev => [...prev, newPlan]);
+    const next = [...pricingPlans, { ...planData, id: `pricing-${Date.now()}` }];
+    setPricingPlans(next);
+    savePricingRemote(next);
   };
   const deletePricingPlan = (id: string) => {
-    setPricingPlans(prev => prev.filter(p => p.id !== id));
+    const next = pricingPlans.filter(p => p.id !== id);
+    setPricingPlans(next);
+    savePricingRemote(next);
   };
-
-  // Sync settings/pricing/leads locally
-  useEffect(() => {
-    localStorage.setItem('crystal_business_settings', JSON.stringify(businessSettings));
-  }, [businessSettings]);
-
-  useEffect(() => {
-    localStorage.setItem('crystal_pricing_plans', JSON.stringify(pricingPlans));
-  }, [pricingPlans]);
 
   useEffect(() => {
     persistLeadsLocally(leads);
@@ -830,7 +799,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateBusinessSettings = (partial: Partial<BusinessSettings>) => {
-    setBusinessSettings(prev => ({ ...prev, ...partial }));
+    const next = { ...businessSettings, ...partial };
+    setBusinessSettings(next);
+    saveSettingsRemote(next);
   };
 
   const notifyLeadsChanged = () => {
@@ -957,39 +928,23 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }).catch(() => undefined);
   };
 
-  // Never overwrite or delete customer inquiries during settings reset
+  // Restores settings, pricing and gallery to the built-in defaults for every visitor.
+  // Never overwrites or deletes customer inquiries.
   const resetToDefaults = () => {
-    localStorage.removeItem('crystal_business_settings');
-    localStorage.removeItem('crystal_pricing_plans');
-    localStorage.removeItem('crystal_pricing_version');
-    localStorage.removeItem('crystal_services');
-    localStorage.removeItem('crystal_gallery');
-    localStorage.removeItem('crystal_gallery_version');
-    setBusinessSettings({
-      name: BUSINESS_INFO.name,
-      tagline: BUSINESS_INFO.tagline,
-      headline: BUSINESS_INFO.headline,
-      subheadline: BUSINESS_INFO.subheadline,
-      primaryContactName: BUSINESS_INFO.primaryContact.name,
-      primaryPhone: BUSINESS_INFO.primaryContact.phone,
-      primaryPhoneEnabled: true,
-      secondaryContactName: '',
-      secondaryPhone: '',
-      secondaryPhoneEnabled: false,
-      email: BUSINESS_INFO.email,
-      location: BUSINESS_INFO.location,
-      servingArea: BUSINESS_INFO.servingArea,
-      hours: BUSINESS_INFO.hours,
-      announcementEnabled: false,
-      announcementText: "💧 Free Estimates for Austin Bathtub Refinishing! Call or Text Akbar: 512-905-5823"
-    });
+    const defaults = defaultBusinessSettings();
+    const removedIds = galleryItems.map(g => g.id).filter(id => !BEFORE_AFTER_GALLERY.some(d => d.id === id));
+    setBusinessSettings(defaults);
     setPricingPlans(PRICING_PLANS);
     setGalleryItems(BEFORE_AFTER_GALLERY);
+    saveSettingsRemote(defaults);
+    savePricingRemote(PRICING_PLANS);
+    saveWholeGalleryRemote(BEFORE_AFTER_GALLERY, removedIds).catch(error => reportSaveError('the gallery', error));
   };
 
   return (
     <AdminContext.Provider
       value={{
+        contentSaveError,
         isAdminView,
         setIsAdminView,
         authReady,

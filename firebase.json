@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-cristalrefinishi-acb86da4-0cd9-40ab-a95c-4a5547404e92",
+      "rules": "firestore.rules"
+    }
+  ]
+}

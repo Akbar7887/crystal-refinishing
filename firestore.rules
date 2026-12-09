@@ -121,6 +121,17 @@ service cloud.firestore {
       allow delete: if isValidId(leadId) && isAdmin();
     }
 
+    // Public site content edited from the admin portal: anyone may read, only admins may write.
+    match /siteContent/{docId} {
+      allow get: if docId in ['settings', 'pricing', 'gallery'];
+      allow write: if docId in ['settings', 'pricing', 'gallery'] && isAdmin();
+    }
+
+    match /gallery/{itemId} {
+      allow read: if true;
+      allow write: if isValidId(itemId) && isAdmin();
+    }
+
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isBootstrappedAdmin() || (isVerified() && request.auth.uid == adminId));
       allow list: if isBootstrappedAdmin();
