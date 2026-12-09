@@ -9,7 +9,7 @@ const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * Writes dist/<page>/index.html for every route, each with its own title, description,
+ * Writes dist/<page>.html for every route, each with its own title, description,
  * canonical and social tags, so search engines see the right metadata without running JS.
  * Netlify serves these files before falling back to the SPA redirect.
  */
@@ -34,8 +34,8 @@ function perPageHtml(): Plugin {
           .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${description}$2`)
           .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${title}$2`)
           .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${description}$2`);
-        const outFile = page === '/' ? path.join(distDir, 'index.html') : path.join(distDir, page.slice(1), 'index.html');
-        fs.mkdirSync(path.dirname(outFile), {recursive: true});
+        // gallery.html (not gallery/index.html): Netlify serves it at /gallery without a trailing-slash redirect.
+        const outFile = page === '/' ? path.join(distDir, 'index.html') : path.join(distDir, `${page.slice(1)}.html`);
         fs.writeFileSync(outFile, html);
       }
     },

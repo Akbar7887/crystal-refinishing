@@ -28,7 +28,7 @@ Originally generated in Google AI Studio; now maintained with Claude Code.
 - Images: `src/assets/images/`, `public/assets/aistudio/`
 
 ## SEO
-- Per-page title/description/canonical live in `src/utils/routes.ts`; at build, the `perPageHtml` plugin in `vite.config.ts` writes `dist/<page>/index.html` for each route. A new page must be added to `VALID_PATHS`, `PAGE_TITLES`, `PAGE_DESCRIPTIONS` and `public/sitemap.xml`.
+- Per-page title/description/canonical live in `src/utils/routes.ts`; at build, the `perPageHtml` plugin in `vite.config.ts` writes `dist/<page>.html` for each route (not `<page>/index.html`, which Netlify 301-redirects to a trailing slash). A new page must be added to `VALID_PATHS`, `PAGE_TITLES`, `PAGE_DESCRIPTIONS` and `public/sitemap.xml`.
 - Business address in the JSON-LD (`index.html`) is ZIP-level only (78729, matching the Google Business profile). Never publish the street address — it is the owner's home.
 
 ## Content rules
