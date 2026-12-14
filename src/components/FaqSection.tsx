@@ -44,9 +44,9 @@ export const FaqSection: React.FC = () => {
             <HelpCircle className="w-3.5 h-3.5 text-[#9A723A]" />
             <span>Common Questions</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#2B1D16] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#2B1D16] tracking-tight">
             Frequently Asked Questions
-          </h2>
+          </h1>
           <p className="mt-2 text-[#5A4639] text-sm sm:text-base">
             Answers to common questions about our Austin bathroom refinishing process, curing times, and care.
           </p>

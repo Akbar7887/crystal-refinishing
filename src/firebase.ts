@@ -76,4 +76,5 @@ async function testConnection() {
   }
 }
 
-void testConnection();
+// Browser only: the build-time prerender imports this file too.
+if (typeof window !== 'undefined') void testConnection();

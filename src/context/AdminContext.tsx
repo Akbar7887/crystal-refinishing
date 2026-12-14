@@ -345,6 +345,7 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const checkAdminRoute = () => {
+    if (typeof window === 'undefined') return false; // build-time prerender
     const cleanPath = window.location.pathname.replace(/\/+$/, '');
     return cleanPath === '/admin' || window.location.hash === '#admin';
   };
@@ -460,6 +461,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Leads State (initially preserves existing browser localStorage records without overwriting)
   const [leads, setLeads] = useState<AdminLead[]>(() => {
+    if (typeof window === 'undefined') return INITIAL_LEADS; // build-time prerender
     const saved = localStorage.getItem('crystal_leads');
     if (saved) {
       try {

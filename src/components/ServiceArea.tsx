@@ -35,12 +35,12 @@ export const ServiceArea: React.FC = () => {
             <span>Central Texas Coverage</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
             Service Areas in{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
               Austin & Nearby Communities
             </span>
-          </h2>
+          </h1>
 
           <p className="mt-3 text-[#5A4639] text-sm sm:text-base leading-relaxed">
             Crystal Refinishing provides professional bathtub, shower base, sink, and countertop refinishing across Austin and surrounding Central Texas cities.

@@ -26,12 +26,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenEstimate, 
             <span>Our Services & Transparent Pricing · Austin, TX</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
             Our Refinishing Services & Pricing —{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
               Save Up to 75%
             </span>
-          </h2>
+          </h1>
 
           <p className="mt-3 text-[#5A4639] text-sm sm:text-base leading-relaxed">
             Professional refinishing brings your bathtubs, showers, sinks, and tile surrounds back to a showroom gloss without messy demolition or high replacement costs.

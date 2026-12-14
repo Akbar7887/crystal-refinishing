@@ -157,9 +157,9 @@ export const PropertyManagementSection: React.FC = () => {
           </div>
 
           {/* Exact Required Headline */}
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
             Bathroom Refinishing for Property Managers & Rental Properties
-          </h2>
+          </h1>
 
           {/* Exact Required Description */}
           <p className="mt-4 text-[#5A4639] text-base leading-relaxed">

@@ -239,12 +239,12 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
             <span>Fast, Free &amp; Transparent Estimates</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight leading-tight">
             Contact Us &amp;{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
               Get Your Free Estimate
             </span>
-          </h2>
+          </h1>
 
           <p className="mt-3.5 text-[#5A4639] text-base sm:text-lg leading-relaxed">
             Have questions or ready to renew your bathroom surfaces? Reach out directly or send us photos below for a fast, no-obligation quote.

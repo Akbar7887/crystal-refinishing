@@ -17,12 +17,12 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onOpenEstimate }) => {
             <span>Simple 4-Step Process</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2B1D16] tracking-tight">
             How It{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
               Works
             </span>
-          </h2>
+          </h1>
 
           <p className="mt-3 text-[#5A4639] text-sm sm:text-base leading-relaxed">
             From your first message to a gleaming, like-new surface. Here is what to expect when working with Crystal Refinishing in Austin.

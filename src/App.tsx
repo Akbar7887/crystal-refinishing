@@ -23,10 +23,10 @@ const AdminPortal = lazy(() =>
   import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
 );
 
-function WebsiteContent() {
+function WebsiteContent({ initialPath }: { initialPath?: PagePath }) {
   const { isAdminView } = useAdmin();
   const [currentPath, setCurrentPath] = useState<PagePath>(() =>
-    normalizePagePath(window.location.pathname)
+    initialPath ?? normalizePagePath(window.location.pathname)
   );
   const [selectedServiceId] = useState<string>('bathtub-refinishing');
   const [estimateDetails, setEstimateDetails] = useState<string>('');
@@ -92,6 +92,7 @@ function WebsiteContent() {
       case '/why-us':
         return (
           <WhyChooseUs
+            asPage
             onOpenFlyer={() => setIsFlyerOpen(true)}
             onOpenEstimate={goToContact}
           />
@@ -161,11 +162,12 @@ function WebsiteContent() {
   );
 }
 
-export function App() {
+/** initialPath is given only by the build-time prerender (src/entry-server.tsx), where there is no window. */
+export function App({ initialPath }: { initialPath?: PagePath } = {}) {
   return (
     <ErrorBoundary>
       <AdminProvider>
-        <WebsiteContent />
+        <WebsiteContent initialPath={initialPath} />
       </AdminProvider>
     </ErrorBoundary>
   );

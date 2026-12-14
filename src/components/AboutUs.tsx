@@ -71,9 +71,9 @@ export const AboutUs: React.FC = () => {
               </div>
 
               {/* Exact Required Headline */}
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#2B1D16] tracking-tight">
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-[#2B1D16] tracking-tight">
                 Helping Austin Homeowners Renew Their Bathrooms
-              </h2>
+              </h1>
 
               {/* Exact Required Description */}
               <div className="space-y-4 text-[#5A4639] text-sm sm:text-base leading-relaxed">

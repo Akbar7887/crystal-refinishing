@@ -31,6 +31,8 @@ Originally generated in Google AI Studio; now maintained with Claude Code.
 - Images: `src/assets/images/`, `public/assets/aistudio/`
 
 ## SEO
+- Pages are prerendered: the `perPageHtml` plugin in `vite.config.ts` builds `src/entry-server.tsx` for Node and puts each page's rendered HTML into `#root`; `src/main.tsx` hydrates it. Code that runs during render must not touch `window`/`localStorage` without a `typeof window` guard (effects are fine). Prerendered text comes from `content.ts` defaults, not admin edits saved in Firestore.
+- Each page has exactly one H1 (Hero on `/`, the section heading elsewhere; `WhyChooseUs` takes `asPage`). `/services` is left out of the sitemap on purpose: its canonical is `/pricing`.
 - Per-page title/description/canonical live in `src/utils/routes.ts`; at build, the `perPageHtml` plugin in `vite.config.ts` writes `dist/<page>.html` for each route (not `<page>/index.html`, which Netlify 301-redirects to a trailing slash). A new page must be added to `VALID_PATHS`, `PAGE_TITLES`, `PAGE_DESCRIPTIONS` and `public/sitemap.xml`.
 - Business address in the JSON-LD (`index.html`) is ZIP-level only (78729, matching the Google Business profile). Never publish the street address — it is the owner's home.
 

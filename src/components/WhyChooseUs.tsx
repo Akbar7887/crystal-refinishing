@@ -14,9 +14,12 @@ import {
 interface WhyChooseUsProps {
   onOpenFlyer?: () => void;
   onOpenEstimate?: () => void;
+  /** True on the /why-us page, where this heading is the page's H1 (on the home page the Hero has it). */
+  asPage?: boolean;
 }
 
-export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEstimate }) => {
+export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEstimate, asPage = false }) => {
+  const Heading = asPage ? 'h1' : 'h2';
   const advantages = [
     {
       icon: <Wind className="w-6 h-6 text-[#9A723A]" />,
@@ -55,12 +58,12 @@ export const WhyChooseUs: React.FC<WhyChooseUsProps> = ({ onOpenFlyer, onOpenEst
             <span>The Pour-On Advantage</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold text-[#2B1D16] tracking-tight">
+          <Heading className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold text-[#2B1D16] tracking-tight">
             Why Choose{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8E6932] via-[#B48A4E] to-[#5C3D2E]">
               Crystal Refinishing?
             </span>
-          </h2>
+          </Heading>
 
           <p className="mt-3 text-[#5A4639] text-sm sm:text-base leading-relaxed">
             We deliver showroom-quality bathroom resurfacing across Austin with a careful, no-spray pour-on process.
