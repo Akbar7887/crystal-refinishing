@@ -148,7 +148,7 @@ export const ServiceArea: React.FC = () => {
             </div>
 
             <p className="text-[11px] text-[#7A6658] pt-2 italic">
-              * Structure allows additional service zones to be added as dispatch expands. We serve only areas with reliable coverage.
+              Don't see your area? Call or text us. We may still be able to come out.
             </p>
           </div>
 

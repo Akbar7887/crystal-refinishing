@@ -132,7 +132,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <div className="w-6 h-6 rounded-md bg-white/8 flex items-center justify-center shrink-0">
                     <Clock className="w-3.5 h-3.5 text-[#E6C994]" />
                   </div>
-                  <span>Mon – Sat: 8:00 AM – 6:00 PM</span>
+                  <span>{businessSettings.hours || BUSINESS_INFO.hours}</span>
                 </li>
               </ul>
             </div>

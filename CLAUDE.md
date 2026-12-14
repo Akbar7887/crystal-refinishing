@@ -5,7 +5,7 @@ Originally generated in Google AI Studio; now maintained with Claude Code.
 
 ## Stack
 - React 19 + TypeScript + Vite 8 + Tailwind CSS 4, `motion`, `lucide-react`
-- Firebase (Auth with Google sign-in, Firestore `leads` collection) — config in `firebase-applet-config.json`, init in `src/firebase.ts`. Admin access is limited to `AUTHORIZED_ADMIN_EMAIL`; rules in `firestore.rules`.
+- Firebase (Auth with Google sign-in, Firestore `leads` collection) — config in `firebase-applet-config.json`, init in `src/firebase.ts`. Admin access is limited to `AUTHORIZED_ADMIN_EMAIL` (`src/adminConfig.ts`); rules in `firestore.rules`. Firebase is loaded on demand (dynamic `import()` in `AdminContext.tsx`) so it stays out of the main bundle: Firestore loads after first paint, Auth (`src/firebaseAuth.ts`) only on `/admin`. Do not import `src/firebase.ts` or `firebase/*` statically from site code.
 - Lead forms submit to **Netlify Forms** (`free-estimate`, `property-management`; hidden form definitions in `index.html` must match the fields sent from `LeadCaptureForm.tsx` / `PropertyManagementSection.tsx`) and to Firestore.
 - `@google/genai` is a leftover dependency from AI Studio — not used in `src/`.
 

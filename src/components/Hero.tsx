@@ -165,6 +165,11 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
               <div className="relative aspect-[4/3] sm:aspect-[16/11] overflow-hidden bg-[#EFE8DC]">
                 <img
                   src={BRAND_ASSETS.coverPhoto}
+                  srcSet="/assets/aistudio/Cover_photo_800.webp 800w, /assets/aistudio/Cover_photo_1600.webp 1600w"
+                  sizes="(min-width: 1024px) 520px, 100vw"
+                  width={1600}
+                  height={596}
+                  fetchPriority="high"
                   alt="Crystal Refinishing Austin luxury refinished white bathtub with chrome fixtures"
                   className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                 />

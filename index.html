@@ -35,7 +35,10 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Loaded without blocking the first paint: text shows in a system font, then swaps. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
     
     <!-- LocalBusiness & Organization Schema.org Structured Data with Official Logo -->
     <script type="application/ld+json">
@@ -70,7 +73,7 @@
       },
       "areaServed": [
         "Austin", "Round Rock", "Cedar Park", "Pflugerville", 
-        "Westlake Hills", "Lakeway", "Buda", "Kyle", "Georgetown", "Leander", "Bee Cave", "Manor"
+        "Westlake Hills", "Lakeway", "Buda", "Kyle", "Georgetown", "Leander", "Bee Cave", "Manor", "Liberty Hill", "San Marcos", "Elgin"
       ],
       "sameAs": [
         "https://maps.app.goo.gl/rMPUVU1kNW7fA27y5"
@@ -100,7 +103,7 @@
           "@type": "OpeningHoursSpecification",
           "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
           "opens": "08:00",
-          "closes": "18:00"
+          "closes": "20:00"
         }
       ]
     }

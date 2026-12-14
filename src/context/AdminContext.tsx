@@ -1,25 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  User
-} from 'firebase/auth';
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  writeBatch,
-  Timestamp
-} from 'firebase/firestore';
+import type { User } from 'firebase/auth';
 import {
   BUSINESS_INFO,
   REFINISHING_SERVICES,
@@ -28,14 +8,12 @@ import {
   BeforeAfterProject,
   PricingPlan
 } from '../data/content';
-import {
-  auth,
-  db,
-  googleProvider,
-  AUTHORIZED_ADMIN_EMAIL,
-  OperationType,
-  handleFirestoreError
-} from '../firebase';
+import { AUTHORIZED_ADMIN_EMAIL, OperationType } from '../adminConfig';
+
+// Firebase is loaded on demand so it is not in the main bundle and never delays the first paint.
+// Firestore loads right after the page shows; Auth loads only for the admin portal.
+const loadFirestore = () => import('../firebase');
+const loadAuth = () => import('../firebaseAuth');
 
 export type LeadStatus = 'New' | 'Contacted' | 'Quote Sent' | 'Scheduled' | 'Completed' | 'Archived';
 
@@ -179,9 +157,6 @@ function normalizeStatus(status?: string): LeadStatus {
 }
 
 function timestampToIso(value: unknown, fallback?: string): string {
-  if (value instanceof Timestamp) {
-    return value.toDate().toISOString();
-  }
   if (value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
     return (value as { toDate: () => Date }).toDate().toISOString();
   }
@@ -230,7 +205,8 @@ function mapDocToAdminLead(docId: string, data: Record<string, unknown>): AdminL
 function buildFirestoreLeadPayload(
   lead: AdminLead,
   source: 'web-form' | 'admin-manual' | 'legacy-migration',
-  preserveOriginalDate: boolean
+  preserveOriginalDate: boolean,
+  createdAt: unknown
 ): Record<string, unknown> {
   const safeId = sanitizeLeadId(lead.id);
   const payload: Record<string, unknown> = {
@@ -248,7 +224,7 @@ function buildFirestoreLeadPayload(
         ? (lead.notes || '').slice(0, 400)
         : (lead.notes || '').slice(0, 2000),
     source,
-    createdAt: serverTimestamp()
+    createdAt
   };
 
   if (preserveOriginalDate && lead.createdAt) {
@@ -399,6 +375,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let cancelled = false;
     (async () => {
       try {
+        const { db, doc, getDoc, getDocs, collection, query, orderBy } = await loadFirestore();
+        if (cancelled) return;
         const [settingsSnap, pricingSnap, galleryMetaSnap] = await Promise.all([
           getDoc(doc(db, 'siteContent', 'settings')),
           getDoc(doc(db, 'siteContent', 'pricing')),
@@ -437,18 +415,23 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const saveSettingsRemote = (next: BusinessSettings) => {
     setContentSaveError('');
-    setDoc(doc(db, 'siteContent', 'settings'), { settings: stripUndefined(next), updatedAt: serverTimestamp() })
+    loadFirestore()
+      .then(({ db, doc, setDoc, serverTimestamp }) =>
+        setDoc(doc(db, 'siteContent', 'settings'), { settings: stripUndefined(next), updatedAt: serverTimestamp() }))
       .catch(error => reportSaveError('business settings', error));
   };
 
   const savePricingRemote = (next: PricingPlan[]) => {
     setContentSaveError('');
-    setDoc(doc(db, 'siteContent', 'pricing'), { plans: stripUndefined(next), updatedAt: serverTimestamp() })
+    loadFirestore()
+      .then(({ db, doc, setDoc, serverTimestamp }) =>
+        setDoc(doc(db, 'siteContent', 'pricing'), { plans: stripUndefined(next), updatedAt: serverTimestamp() }))
       .catch(error => reportSaveError('pricing', error));
   };
 
   /** Writes the whole gallery (used the first time it is saved and on reset). */
   const saveWholeGalleryRemote = async (items: AdminGalleryItem[], removedIds: string[] = []) => {
+    const { db, doc, writeBatch, serverTimestamp } = await loadFirestore();
     const batch = writeBatch(db);
     removedIds.forEach(id => batch.delete(doc(db, 'gallery', id)));
     items.forEach((item, index) =>
@@ -508,6 +491,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return true;
     }
     try {
+      const { db, doc, getDoc } = await loadFirestore();
       const adminDoc = await getDoc(doc(db, 'admins', user.uid));
       return adminDoc.exists();
     } catch {
@@ -515,10 +499,16 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Listen to Firebase Auth state
+  // Listen to Firebase Auth state. Starts only once the admin portal is opened,
+  // so regular visitors never download Firebase Auth.
   useEffect(() => {
+    if (!isAdminView) return;
     localStorage.removeItem('crystal_admin_auth');
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void loadAuth().then(({ auth, onAuthStateChanged, signOut }) => {
+      if (cancelled) return;
+      unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         setIsAuthenticated(false);
         setAdminUser(null);
@@ -546,10 +536,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         await signOut(auth).catch(() => undefined);
       }
       setAuthReady(true);
+      });
     });
 
-    return () => unsubscribe();
-  }, [verifyAuthorizedAdmin]);
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [isAdminView, verifyAuthorizedAdmin]);
 
   // Non-destructive migration of existing localStorage / local dev server leads into Firestore once when admin connects
   const migrateUnstoredLegacyLeads = useCallback(async (existingCloudIds: Set<string>) => {
@@ -595,15 +589,17 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       seen.add(safeId);
 
+      const fs = await loadFirestore();
       const payload = buildFirestoreLeadPayload(
         { ...candidate, id: safeId },
         'legacy-migration',
-        true
+        true,
+        fs.serverTimestamp()
       );
       try {
-        await setDoc(doc(db, 'leads', safeId), payload);
+        await fs.setDoc(fs.doc(fs.db, 'leads', safeId), payload);
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `leads/${safeId}`);
+        fs.handleFirestoreError(error, OperationType.CREATE, `leads/${safeId}`);
       }
     }
   }, []);
@@ -615,9 +611,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     setLeadsSyncing(true);
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void loadFirestore().then(({ db, collection, query, orderBy, onSnapshot, handleFirestoreError }) => {
+    if (cancelled) return;
     const leadsQuery = query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
 
-    const unsubscribe = onSnapshot(
+    unsubscribe = onSnapshot(
       leadsQuery,
       (snapshot) => {
         const cloudLeads: AdminLead[] = [];
@@ -650,8 +650,12 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
     );
+    });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [authReady, isAuthenticated, mergeLeads, migrateUnstoredLegacyLeads]);
 
   const refreshLeads = async () => {
@@ -659,6 +663,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
     setLeadsSyncing(true);
+    const { db, collection, query, orderBy, getDocs, handleFirestoreError } = await loadFirestore();
     try {
       const leadsQuery = query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
       const snapshot = await getDocs(leadsQuery);
@@ -708,11 +713,11 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setContentSaveError('');
     const updated = next.find(g => g.id === id);
     if (gallerySeededRef.current && updated) {
-      setDoc(doc(db, 'gallery', id), {
+      loadFirestore().then(({ db, doc, setDoc, serverTimestamp }) => setDoc(doc(db, 'gallery', id), {
         ...galleryItemToStored(updated),
         order: next.indexOf(updated),
         updatedAt: serverTimestamp(),
-      }).catch(error => reportSaveError('the gallery', error));
+      })).catch(error => reportSaveError('the gallery', error));
     } else {
       saveWholeGalleryRemote(next).catch(error => reportSaveError('the gallery', error));
     }
@@ -723,7 +728,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setGalleryItems(next);
     setContentSaveError('');
     const save = gallerySeededRef.current
-      ? deleteDoc(doc(db, 'gallery', id))
+      ? loadFirestore().then(({ db, doc, deleteDoc }) => deleteDoc(doc(db, 'gallery', id)))
       : saveWholeGalleryRemote(next);
     save.catch(error => reportSaveError('the gallery', error));
   };
@@ -764,6 +769,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const loginWithGoogle = async (): Promise<boolean> => {
     setIsAuthenticating(true);
     setAuthError('');
+    const { auth, googleProvider, signInWithPopup, signOut } = await loadAuth();
     try {
       const credential = await signInWithPopup(auth, googleProvider);
       const authorized = await verifyAuthorizedAdmin(credential.user);
@@ -794,7 +800,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const logout = async () => {
-    await signOut(auth).catch(() => undefined);
+    await loadAuth().then(({ auth, signOut }) => signOut(auth)).catch(() => undefined);
     setIsAuthenticated(false);
     setAdminUser(null);
     localStorage.removeItem('crystal_admin_auth');
@@ -841,11 +847,12 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     notifyLeadsChanged();
 
     // Persist directly to Firebase Firestore central database
-    const firestorePayload = buildFirestoreLeadPayload(newLead, effectiveSource, false);
+    const fs = await loadFirestore();
+    const firestorePayload = buildFirestoreLeadPayload(newLead, effectiveSource, false, fs.serverTimestamp());
     try {
-      await setDoc(doc(db, 'leads', newId), firestorePayload);
+      await fs.setDoc(fs.doc(fs.db, 'leads', newId), firestorePayload);
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `leads/${newId}`);
+      fs.handleFirestoreError(error, OperationType.CREATE, `leads/${newId}`);
     }
 
     // Best-effort local dev server backup when running Express preview
@@ -868,13 +875,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     notifyLeadsChanged();
 
+    const fs = await loadFirestore();
     try {
-      await updateDoc(doc(db, 'leads', safeId), {
+      await fs.updateDoc(fs.doc(fs.db, 'leads', safeId), {
         status: normalizeStatus(status),
-        updatedAt: serverTimestamp()
+        updatedAt: fs.serverTimestamp()
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
+      fs.handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
     }
 
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {
@@ -894,13 +902,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     notifyLeadsChanged();
 
+    const fs = await loadFirestore();
     try {
-      await updateDoc(doc(db, 'leads', safeId), {
+      await fs.updateDoc(fs.doc(fs.db, 'leads', safeId), {
         notes: trimmedNotes,
-        updatedAt: serverTimestamp()
+        updatedAt: fs.serverTimestamp()
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
+      fs.handleFirestoreError(error, OperationType.UPDATE, `leads/${safeId}`);
     }
 
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {
@@ -919,10 +928,11 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     notifyLeadsChanged();
 
+    const fs = await loadFirestore();
     try {
-      await deleteDoc(doc(db, 'leads', safeId));
+      await fs.deleteDoc(fs.doc(fs.db, 'leads', safeId));
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `leads/${safeId}`);
+      fs.handleFirestoreError(error, OperationType.DELETE, `leads/${safeId}`);
     }
 
     void fetch(`/api/leads/${encodeURIComponent(id)}`, {

@@ -105,9 +105,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <span>Pricing</span>
-                <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#F6EFE2] text-[#8A652E] border border-[#E2CFAF]">
-                  Save 75%
-                </span>
               </a>
 
               {/* 3. Before & After */}

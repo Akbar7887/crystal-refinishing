@@ -16,7 +16,7 @@ export const LEAD_EMAIL_ACCESS_KEY = "4f9fc610-791c-4339-90f2-9be65acd6c4f";
 export const GOOGLE_REVIEWS_URL = "https://maps.app.goo.gl/rMPUVU1kNW7fA27y5";
 
 export const BRAND_ASSETS = {
-  logo: '/assets/aistudio/AB7A214F-F20A-4601-8968-5E424D83C42F_64cebb11.jpg',
+  logo: '/assets/aistudio/logo_480.webp',
   coverPhoto: '/assets/aistudio/Cover_photo_0c38c054.jpg',
   cardBanner: '/assets/aistudio/card2_12695ae3.jpg',
   flyer: '/assets/aistudio/Flyer_7db2a62c.jpg',
@@ -86,7 +86,7 @@ export const BUSINESS_INFO = {
     phoneRaw: "5129055823"
   },
   email: "info@crystalrefinishing.com",
-  hours: "Monday – Sunday: 8:00 AM – 6:00 PM",
+  hours: "Monday – Sunday: 8:00 AM – 8:00 PM",
   targetAudiences: [
     "Homeowners",
     "Property management companies",
@@ -505,7 +505,7 @@ export const SERVICE_AREAS = [
   },
   {
     name: "Cedar Park, Leander & Liberty Hill",
-    communities: "Cedar Park, Leander, Crystal Falls, Whitestone",
+    communities: "Cedar Park, Leander, Liberty Hill, Crystal Falls, Whitestone",
     zips: ["78613", "78641", "78642"]
   },
   {
