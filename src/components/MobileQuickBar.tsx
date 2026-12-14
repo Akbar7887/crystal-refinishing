@@ -27,7 +27,7 @@ export const MobileQuickBar: React.FC<MobileQuickBarProps> = ({ onOpenEstimate }
           <a
             href={`tel:${phoneRaw}`}
             className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-[#5C3D2E] active:bg-[#462D21] text-[#FAF7F2] font-extrabold text-xs shadow-md tracking-tight whitespace-nowrap border border-[#785442]"
-            aria-label={`Call or Text Now: ${phone}`}
+            aria-label={`Call ${phone} (call or text)`}
           >
             <Phone className="w-4 h-4 fill-[#FAF7F2] text-[#FAF7F2]" />
             <span>Call {phone}</span>

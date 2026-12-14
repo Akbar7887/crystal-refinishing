@@ -146,6 +146,8 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimate, onExploreGallery, on
                   <div className="h-6 w-9 overflow-hidden relative shrink-0">
                     <img
                       src={BRAND_ASSETS.logo}
+                      width={480}
+                      height={320}
                       alt="Crystal Refinishing Logo"
                       className="w-full h-auto object-cover object-top -mt-0.5 scale-125"
                     />

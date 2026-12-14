@@ -25,6 +25,8 @@ export const AboutUs: React.FC = () => {
               <div className="p-4 rounded-3xl bg-[#FFFDF9] shadow-sm border border-[#EAE1D3] group hover:scale-102 transition-transform max-w-[260px]">
                 <img
                   src={BRAND_ASSETS.logo}
+                  width={480}
+                  height={320}
                   alt="Official Crystal Refinishing Logo"
                   className="w-full h-auto object-contain"
                 />

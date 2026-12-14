@@ -262,6 +262,8 @@ export const LeadCaptureForm: React.FC<LeadCaptureFormProps> = ({
                 <div className="p-3 rounded-2xl bg-[#F5EFE6] flex items-center justify-center border border-[#EAE1D3] shadow-2xs mb-5 max-w-[200px]">
                   <img
                     src={BRAND_ASSETS.logo}
+                    width={480}
+                    height={320}
                     alt="Crystal Refinishing Logo"
                     className="w-full h-auto object-contain"
                   />

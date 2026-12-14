@@ -34,6 +34,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <div className="p-3 rounded-2xl bg-[#FFFDF9] max-w-[210px] shadow-lg border border-[#4E3B30] flex items-center justify-center">
                 <img
                   src={BRAND_ASSETS.logo}
+                  width={480}
+                  height={320}
                   alt="Crystal Refinishing Logo"
                   className="w-full h-auto object-contain"
                 />

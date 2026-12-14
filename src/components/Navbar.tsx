@@ -68,6 +68,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="relative h-10 w-14 sm:h-11 sm:w-16 overflow-hidden flex items-center justify-center shrink-0">
                 <img
                   src={BRAND_ASSETS.logo}
+                  width={480}
+                  height={320}
                   alt="Crystal Refinishing Logo Mark"
                   className="w-full h-auto object-cover object-top -mt-0.5 scale-125 group-hover:scale-130 transition-transform"
                 />
